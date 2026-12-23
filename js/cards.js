@@ -81,14 +81,14 @@ DCB.CARD_LIBRARY = {
     name: "Tactician",
     type: "Skill",
     cost: 0,
-    desc: "Draw 2 cards, then discard 1 card.",
+    desc: "Draw 2 cards, then discard 2 cards.",
     play: (G) => {
       DCB.drawCards(G, 2);
       DCB.log(G, "You draw 2 cards.", true);
       if (G.hand.length > 0) {
-        DCB.showDiscardOneCardModal();
+        DCB.showDiscardOneCardModal(2);
       } else {
-        DCB.log(G, "No card to discard.", true);
+        DCB.log(G, "No cards to discard.", true);
       }
     },
   },

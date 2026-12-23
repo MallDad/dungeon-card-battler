@@ -317,8 +317,15 @@ DCB.showArtifactRewardModal = function (artifacts) {
   document.body.appendChild(overlay);
 };
 
-DCB.showDiscardOneCardModal = function () {
+DCB.showDiscardOneCardModal = function (count = 1) {
   DCB.closeOverlay();
+
+  const discardCount = Math.min(count, DCB.G.hand.length);
+  if (discardCount <= 0) {
+    DCB.log(DCB.G, "No cards to discard.", true);
+    DCB.renderAll();
+    return;
+  }
 
   const overlay = document.createElement("div");
   overlay.id = "overlay";
@@ -329,8 +336,8 @@ DCB.showDiscardOneCardModal = function () {
   box.innerHTML = `
     <div class="row" style="margin-bottom:10px;">
       <div>
-        <div class="big">Discard a card</div>
-        <div class="mini">Choose one card from your hand to discard.</div>
+        <div class="big">Discard ${discardCount === 1 ? "a card" : `${discardCount} cards`}</div>
+        <div class="mini">Choose ${discardCount === 1 ? "one card" : `${discardCount} cards`} from your hand to discard.</div>
       </div>
     </div>
   `;
@@ -358,8 +365,14 @@ DCB.showDiscardOneCardModal = function () {
         DCB.G.discard.push(discarded);
         DCB.log(DCB.G, `You discard ${discarded.name}.`, true);
       }
-      DCB.closeOverlay();
-      DCB.renderAll();
+
+      const remainingCount = discardCount - 1;
+      if (remainingCount > 0 && DCB.G.hand.length > 0) {
+        DCB.showDiscardOneCardModal(remainingCount);
+      } else {
+        DCB.closeOverlay();
+        DCB.renderAll();
+      }
     });
     cardRow.appendChild(node);
   });
