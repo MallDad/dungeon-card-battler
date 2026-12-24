@@ -8,7 +8,10 @@ DCB.MAP_TEMPLATE = [
   ["fight", "fight", "campfire"],
   ["shop", "elite", "fight"],
   ["fight", "campfire", "fight"],
-  ["elite", "shop"],
+  ["elite", "fight", "shop"],
+  ["fight", "fight", "fight"],
+  ["shop", "elite", "fight"],
+  ["campfire"],
   ["boss"]
 ];
 
@@ -91,7 +94,7 @@ DCB.getSelectableNodeIds = function () {
   }
 
   const current = DCB.getNodeById(DCB.G.currentMapNodeId);
-  if (!current) return [];
+  if (!current || !current.completed) return [];
   return current.connectsTo || [];
 };
 
@@ -115,14 +118,13 @@ DCB.nodeBadgeClass = function (type) {
 };
 
 DCB.enterNode = function (nodeId) {
-  DCB.closeOverlay();
-
   const node = DCB.getNodeById(nodeId);
   if (!node) return;
 
   const selectable = DCB.getSelectableNodeIds();
   if (!selectable.includes(nodeId)) return;
 
+  DCB.closeOverlay();
   DCB.G.currentMapNodeId = node.id;
   DCB.G.currentMapRow = node.row;
   DCB.G.floor = node.row + 1;
@@ -166,10 +168,13 @@ DCB.buildMapNodePositions = function (boardWidth, boardHeight) {
   for (let row = 0; row < totalRows; row++) {
     const nodes = DCB.G.map[row];
     const count = nodes.length;
-    const y = boardHeight - 80 - (row * ((boardHeight - 160) / Math.max(1, totalRows - 1)));
+    const inset = 36;
+    const y = boardHeight - inset - row * (boardHeight - 2 * inset) / Math.max(1, totalRows - 1);
 
     for (let col = 0; col < count; col++) {
-      const x = ((col + 1) / (count + 1)) * boardWidth;
+      const x = boardWidth < 480
+        ? (col + 0.5) * boardWidth / count
+        : (col + 1) * boardWidth / (count + 1);
       positions[nodes[col].id] = { x, y };
     }
   }
@@ -214,7 +219,7 @@ DCB.renderMapIntoBoard = function (board) {
           currentNode.connectsTo.includes(targetId) &&
           currentNode.id === node.id;
 
-        line.setAttribute("stroke", isPathFromCurrent ? "rgba(96,165,250,0.65)" : "rgba(255,255,255,0.18)");
+        line.setAttribute("stroke", isPathFromCurrent ? "#efbb58" : "#708888");
         line.setAttribute("stroke-width", isPathFromCurrent ? "4" : "2");
         line.setAttribute("stroke-linecap", "round");
 
@@ -232,6 +237,7 @@ DCB.renderMapIntoBoard = function (board) {
       nodeEl.type = "button";
       nodeEl.className = `mapNode ${node.type}`;
       nodeEl.textContent = DCB.nodeLabel(node.type);
+      nodeEl.setAttribute("aria-label", `Floor ${node.row + 1}, ${nodeEl.textContent}`);
       nodeEl.style.left = `${pos.x}px`;
       nodeEl.style.top = `${pos.y}px`;
 
@@ -269,6 +275,7 @@ DCB.rerenderOpenMapOnResize = function () {
 };
 
 DCB.showMapModal = function () {
+  const trigger = document.activeElement;
   DCB.closeOverlay();
 
   const overlay = document.createElement("div");
@@ -276,15 +283,18 @@ DCB.showMapModal = function () {
   overlay.className = "overlay";
 
   const box = document.createElement("div");
-  box.className = "panel modal";
+  box.className = "modal atlas";
+  box.setAttribute("role", "dialog");
+  box.setAttribute("aria-modal", "true");
+  box.setAttribute("aria-label", "Dungeon Map");
 
   const currentNode = DCB.G.currentMapNodeId ? DCB.getNodeById(DCB.G.currentMapNodeId) : null;
 
   box.innerHTML = `
-    <div class="row" style="margin-bottom:10px;">
-      <div>
-        <div class="big">Dungeon Map</div>
-        <div class="mini">${currentNode ? `Current position: ${DCB.nodeLabel(currentNode.type)} on row ${currentNode.row + 1}.` : "Choose your first node on row 1."}</div>
+    <div class="row roomHeader">
+      <div class="roomTitle">
+        <div class="big">Dungeon Map · ${DCB.G.map.length} floors</div>
+        <div class="mini">${currentNode ? `Floor ${currentNode.row + 1} · ${DCB.nodeLabel(currentNode.type)}` : "Begin on floor 1."} ${DCB.getSelectableNodeIds().length ? "Choose a gold path." : "Finish this encounter to advance."}</div>
       </div>
       <div class="spacer"></div>
       <button id="closeMapBtn" class="btn">Close</button>
@@ -294,23 +304,20 @@ DCB.showMapModal = function () {
       <div id="mapBoard" class="mapBoard"></div>
     </div>
 
-    <div class="mapLegend">
-      <div class="legendItem fight">Fight</div>
-      <div class="legendItem campfire">Campfire</div>
-      <div class="legendItem shop">Shop</div>
-      <div class="legendItem elite">Elite</div>
-      <div class="legendItem boss">Boss</div>
-      <div class="legendItem path">Blue outline = selectable</div>
-    </div>
   `;
 
   overlay.appendChild(box);
   document.body.appendChild(overlay);
+  DCB.lockBoard(true);
 
   const board = document.getElementById("mapBoard");
   DCB.renderMapIntoBoard(board);
+  const destination = board.querySelector(".selectable") || board.querySelector(".current");
+  if (destination) destination.scrollIntoView({ block: "nearest", inline: "nearest" });
 
   document.getElementById("closeMapBtn").addEventListener("click", () => {
     DCB.closeOverlay();
+    if (trigger?.isConnected && trigger !== document.body) trigger.focus();
+    else document.getElementById("openMap").focus();
   });
 };

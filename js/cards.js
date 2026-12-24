@@ -1,295 +1,136 @@
 window.DCB = window.DCB || {};
 
-DCB.CARD_LIBRARY = {
-  strike: {
-    id: "strike",
-    name: "Strike",
-    type: "Attack",
-    cost: 1,
-    desc: "Deal 6 damage.",
-    play: (G) => DCB.dealDamage(G, "enemy", 6),
-  },
-  defend: {
-    id: "defend",
-    name: "Defend",
-    type: "Skill",
-    cost: 1,
-    desc: "Gain 5 Block.",
-    play: (G) => DCB.gainBlock(G, "hero", 5),
-  },
-  strikePlus: {
-    id: "strikePlus",
-    name: "Strike+",
-    type: "Attack",
-    cost: 1,
-    desc: "Deal 8 damage.",
-    play: (G) => DCB.dealDamage(G, "enemy", 8),
-  },
-  defendPlus: {
-    id: "defendPlus",
-    name: "Defend+",
-    type: "Skill",
-    cost: 1,
-    desc: "Gain 7 Block.",
-    play: (G) => DCB.gainBlock(G, "hero", 7),
-  },
-  fireball: {
-    id: "fireball",
-    name: "Fireball",
-    type: "Attack",
-    cost: 2,
-    desc: "Deal 12 damage. Gain 1 energy next turn.",
-    play: (G) => {
-      DCB.dealDamage(G, "enemy", 12);
-      if (G.over) return;
-      G.hero.nextTurnEnergy = (G.hero.nextTurnEnergy || 0) + 1;
-      DCB.log(G, "You will gain +1 energy next turn.");
-    },
-  },
-  quickStab: {
-    id: "quickStab",
-    name: "Quick Stab",
-    type: "Attack",
-    cost: 0,
-    desc: "Deal 3 damage.",
-    play: (G) => DCB.dealDamage(G, "enemy", 3),
-  },
+DCB.CARD_LIBRARY = {};
+DCB.SPECIAL_CARDS = [];
 
-  quickStabPlus: {
-    id: "quickStabPlus",
-    name: "Quick Stab+",
-    type: "Attack",
-    cost: 0,
-    desc: "Deal 3 damage. Draw 1 card.",
-    play: (G) => {
-      DCB.dealDamage(G, "enemy", 3);
-      if (G.over) return;
-      DCB.drawCards(G, 1);
-      DCB.log(G, "You draw 1 card.", true);
-    },
-  },
-  flurry: {
-    id: "flurry",
-    name: "Flurry",
-    type: "Attack",
-    cost: 1,
-    desc: "Deal 2 damage for each card already played this turn.",
-    play: (G) => DCB.dealDamage(G, "enemy", DCB.getCardsPlayedThisTurn(G) * 2),
-  },
-  tactician: {
-    id: "tactician",
-    name: "Tactician",
-    type: "Skill",
-    cost: 0,
-    desc: "Draw 2 cards, then discard 2 cards.",
-    play: (G) => {
-      DCB.drawCards(G, 2);
-      DCB.log(G, "You draw 2 cards.", true);
-      if (G.hand.length > 0) {
-        DCB.showDiscardOneCardModal(2);
-      } else {
-        DCB.log(G, "No cards to discard.", true);
+(() => {
+  const library = DCB.CARD_LIBRARY;
+  const attack = (id, name, cost, desc, play) => ({ id, name, cost, desc, play, type: "Attack" });
+  const skill = (id, name, cost, desc, play) => ({ id, name, cost, desc, play, type: "Skill" });
+  const path = (...cards) => cards.forEach((card, level) => {
+    library[card.id] = { ...card, level, next: cards[level + 1]?.id };
+  });
+  const special = card => {
+    DCB.SPECIAL_CARDS.push(card.id);
+    library[card.id] = card;
+  };
+  const hit = amount => G => DCB.dealDamage(G, "enemy", amount);
+  const guard = amount => G => DCB.gainBlock(G, "hero", amount);
+  const draw = card => ({ ...card, draws: true });
+  const once = (card, spent = "exhausted") => ({
+    ...card,
+    desc: card.desc + " Once per battle.",
+    play(G, copy) {
+      // Transform before a possible lethal trigger so cleanup can restore this copy.
+      if (copy) {
+        DCB.setCardToLibraryEntry(copy, spent);
+        copy.resetsTo = card.id;
       }
-    },
-  },
-  masterTactician: {
-    id: "masterTactician",
-    name: "Master Tactician",
-    type: "Skill",
-    cost: 0,
-    desc: "Draw 2 cards.",
-    play: (G) => {
-      DCB.drawCards(G, 2);
-      DCB.log(G, "You draw 2 cards.", true);
-    },
-  },
-  adrenaline: {
-    id: "adrenaline",
-    name: "Adrenaline",
-    type: "Skill",
-    cost: 0,
-    desc: "Gain 1 energy. Becomes Exhausted for the rest of battle.",
-    play: (G, card) => {
-      G.energy += 1;
-      DCB.log(G, "You gain 1 energy.", true);
+      card.play(G);
+    }
+  });
 
-      if (card) {
-        DCB.setCardToLibraryEntry(card, "exhausted");
-        card.resetsTo = "adrenaline";
-      }
-    },
-  },
+  path(
+    attack("strike", "Strike", 1, "Deal 6 damage.", hit(6)),
+    attack("strikePlus", "Strike+", 1, "Deal 8 damage.", hit(8)),
+    attack("powerStrike", "Power Strike", 1, "Deal 8 damage, then gain 1 Strength this combat.", G => {
+      hit(8)(G);
+      if (!G.over) G.hero.strength++;
+    })
+  );
+  path(
+    skill("defend", "Defend", 1, "Gain 5 Block.", guard(5)),
+    skill("defendPlus", "Defend+", 1, "Gain 7 Block.", guard(7)),
+    skill("ironWall", "Iron Wall", 1, "Gain 10 Block.", guard(10))
+  );
+  path(
+    attack("quickStrike", "Quick Strike", 0, "Deal 3 damage.", hit(3)),
+    attack("quickStrikePlus", "Quick Strike+", 0, "Deal 5 damage.", hit(5)),
+    attack("lightningBlade", "Lightning Blade", 0, "Deal 5 damage. Gain 1 energy.", G => {
+      hit(5)(G);
+      if (!G.over) G.energy++;
+    })
+  );
+  const poisonHit = amount => G => {
+    hit(4)(G);
+    if (!G.over) DCB.applyPoison(G, "enemy", amount);
+  };
+  path(
+    attack("poisonDart", "Poison Dart", 1, "Deal 4 damage. Apply 2 Poison.", poisonHit(2)),
+    attack("poisonBlade", "Poison Blade", 1, "Deal 4 damage. Apply 4 Poison.", poisonHit(4)),
+    attack("venomFang", "Venom Fang", 1, "Deal 4 damage. Apply 4 Poison, or 6 if already poisoned.",
+      G => poisonHit(G.enemy.poison ? 6 : 4)(G))
+  );
+  const cure = amount => G => {
+    if (G.hero.poison) G.hero.poison = Math.max(0, G.hero.poison - amount);
+    else guard(amount)(G);
+  };
+  path(
+    skill("antidote", "Antidote", 1, "Remove up to 3 Poison. If clean, gain 3 Block instead.", cure(3)),
+    skill("cure", "Cure", 0, "Remove up to 5 Poison. If clean, gain 5 Block instead.", cure(5)),
+    skill("purify", "Purify", 0, "Remove all Poison. Gain 7 Block.", G => {
+      G.hero.poison = 0;
+      guard(7)(G);
+    })
+  );
+  const heal = amount => G => DCB.healTarget(G, "hero", amount);
+  path(
+    once(skill("heal", "Bandage", 1, "Heal 8 HP.", heal(8))),
+    once(skill("healingPotion", "Healing Potion", 1, "Heal 12 HP.", heal(12))),
+    once(skill("elixirOfLife", "Elixir of Life", 0, "Heal 16 HP.", heal(16)))
+  );
+  const retain = (amount, limit) => G => {
+    guard(amount)(G);
+    if (G.over) return;
+    const state = G.artifactCombatState;
+    state.retainBlockNextTurn = Math.max(state.retainBlockNextTurn, limit);
+    if (DCB.hasArtifact(G, "arcaneShieldGenerator")) {
+      state.blockBonus = Math.min(3, state.blockBonus + 1);
+    }
+  };
+  path(
+    skill("barricade", "Barricade", 1, "Gain 3 Block. Retain up to 5 unused Block next turn.", retain(3, 5)),
+    skill("barricadePlus", "Barricade+", 1, "Gain 5 Block. Retain up to 10 unused Block next turn.", retain(5, 10)),
+    skill("forceField", "Force Field", 1, "Gain 5 Block. Retain all unused Block next turn.", retain(5, Infinity))
+  );
+  special(draw(skill("tactician", "Tactician", 1, "Draw 2, then discard 1.", G => {
+    DCB.drawCards(G, 2);
+    G.pendingDiscard = Math.min(1, G.hand.length);
+  })));
 
-  poisonDart: {
-    id: "poisonDart",
-    name: "Poison Dart",
-    type: "Attack",
-    cost: 1,
-    desc: "Deal 4 damage. Apply 3 Poison.",
-    play: (G) => {
-      DCB.dealDamage(G, "enemy", 4);
-      if (G.over) return;
-      DCB.applyPoison(G, "enemy", 3);
-    },
-  },
-  poisonBlade: {
-    id: "poisonBlade",
-    name: "Poison Blade",
-    type: "Attack",
-    cost: 1,
-    desc: "Deal 4 damage. Apply 5 Poison.",
-    play: (G) => {
-      DCB.dealDamage(G, "enemy", 4);
-      if (G.over) return;
-      DCB.applyPoison(G, "enemy", 5);
-    },
-  },
-  poisonMaster: {
-    id: "poisonMaster",
-    name: "Poison Master",
-    type: "Skill",
-    cost: 0,
-    desc: "Once per battle: Double the enemy's Poison. Becomes Own Medicine for the rest of battle.",
-    play: (G, card) => {
-      if (G.enemy.poison === 0) {
-        DCB.log(G, `${G.enemy.name} has no Poison to double.`, true);
-      } else {
-        const addedPoison = G.enemy.poison;
-        G.enemy.poison = DCB.clamp(G.enemy.poison * 2, 0, 999);
-        DCB.log(G, `Poison Master adds ${addedPoison} Poison to ${G.enemy.name}.`);
-      }
+  special(attack("shieldBash", "Shield Bash", 1, "Deal damage equal to your Block.", G => hit(G.hero.block)(G)));
+  special(attack("flurry", "Flurry", 1, "Deal 2 damage per card already played this turn.",
+    G => hit(2 * DCB.getCardsPlayedThisTurn(G))(G)));
+  special(once(skill("poisonMaster", "Poison Master", 0, "Double enemy Poison. Becomes Own Medicine this battle.", G => {
+    if (G.enemy.poison) DCB.applyPoison(G, "enemy", G.enemy.poison);
+  }), "ownMedicine"));
+  special(once(skill("adrenaline", "Adrenaline", 0, "Gain 1 energy.", G => G.energy++)));
+  special(attack("fireball", "Fireball", 2, "Deal 12 damage. Gain 1 energy next turn.", G => {
+    hit(12)(G);
+    if (!G.over) G.hero.nextTurnEnergy++;
+  }));
+  special(attack("cleave", "Cleave", 1, "Deal 5 damage twice.", G => {
+    hit(5)(G);
+    if (!G.over) hit(5)(G);
+  }));
+  special(once(skill("fortify", "Fortify", 1, "Double your Block.", G => {
+    if (G.hero.block) guard(G.hero.block)(G);
+  })));
+  special(once(skill("envenom", "Envenom", 1, "Each Attack applies 1 Poison this combat.", G => {
+    G.artifactCombatState.envenom++;
+  })));
+  special(once(skill("secondWind", "Second Wind", 0, "Discard your hand and draw 5.", G => {
+    DCB.discardHand(G);
+    DCB.drawCards(G, 5);
+  })));
 
-      if (card) {
-        DCB.setCardToLibraryEntry(card, "ownMedicine");
-        card.resetsTo = "poisonMaster";
-      }
-    },
-  },
-  shieldBash: {
-    id: "shieldBash",
-    name: "Shield Bash",
-    type: "Attack",
-    cost: 1,
-    desc: "Deal damage equal to your current Block.",
-    play: (G) => DCB.dealDamage(G, "enemy", G.hero.block),
-  },
-  barricade: {
-    id: "barricade",
-    name: "Barricade",
-    type: "Skill",
-    cost: 1,
-    desc: "Gain 3 Block. Retain any unused Block for next turn.",
-    play: (G) => {
-      DCB.gainBlock(G, "hero", 3);
-      G.artifactCombatState.retainBlockNextTurn = true;
-      DCB.log(G, "You will retain unused Block next turn.", true);
-    },
-  },
-  barricadePlus: {
-    id: "barricadePlus",
-    name: "Barricade+",
-    type: "Skill",
-    cost: 0,
-    desc: "Gain 4 Block. Retain any unused Block for next turn.",
-    play: (G) => {
-      DCB.gainBlock(G, "hero", 4);
-      G.artifactCombatState.retainBlockNextTurn = true;
-      DCB.log(G, "You will retain unused Block next turn.", true);
-    },
-  },
-  ownMedicine: {
-    id: "ownMedicine",
-    name: "Own Medicine",
-    type: "Skill",
-    cost: 0,
-    desc: "Deal 1 damage to yourself.",
-    mustPlayBeforeEndTurn: true,
-    play: (G) => {
-      DCB.dealDamage(G, "hero", 1, { ignoreStrength: true });
-    },
-  },
-  exhausted: {
-    id: "exhausted",
-    name: "Exhausted",
-    type: "Skill",
-    cost: 0,
-    desc: "Cannot be played.",
-    unplayable: true,
-    play: () => {},
-  },
-  heal: {
-    id: "heal",
-    name: "Bandage",
-    type: "Skill",
-    cost: 1,
-    desc: "Heal 6 HP (can’t exceed max HP).",
-    play: (G) => DCB.healTarget(G, "hero", 6),
-  },
-  bigShield: {
-    id: "bigShield",
-    name: "Iron Wall",
-    type: "Skill",
-    cost: 2,
-    desc: "Gain 15 Block.",
-    play: (G) => DCB.gainBlock(G, "hero", 15),
-  },
-  focus: {
-    id: "focus",
-    name: "Focus",
-    type: "Power",
-    cost: 2,
-    desc: "Once per battle: Gain +1 Strength. Becomes Tranquility for the rest of battle.",
-    play: (G, card) => {
-      G.hero.strength += 1;
-      DCB.log(G, "You focus. +1 Strength.");
-
-      if (card) {
-        DCB.setCardToLibraryEntry(card, "tranquility");
-        card.resetsTo = "focus";
-      }
-    },
-  },
-  tranquility: {
-    id: "tranquility",
-    name: "Tranquility",
-    type: "Skill",
-    cost: 0,
-    desc: "Restore 1 HP.",
-    play: (G) => {
-      DCB.healTarget(G, "hero", 1);
-      DCB.log(G, "Tranquility settles over you.", true);
-    },
-  },
-  antidote: {
-    id: "antidote",
-    name: "Antidote",
-    type: "Skill",
-    cost: 1,
-    desc: "Remove up to 3 Poison.",
-    play: (G) => {
-      if (G.hero.poison === 0) {
-        DCB.log(G, "No poison to remove.", true);
-        return;
-      }
-      const removed = Math.min(3, G.hero.poison);
-      G.hero.poison -= removed;
-      DCB.log(G, `You remove ${removed} Poison.`);
-    },
-  },
-  antivenom: {
-    id: "antivenom",
-    name: "Antivenom",
-    type: "Skill",
-    cost: 0,
-    desc: "Remove up to 5 Poison.",
-    play: (G) => {
-      if (G.hero.poison === 0) {
-        DCB.log(G, "No poison to remove.", true);
-        return;
-      }
-      const removed = Math.min(5, G.hero.poison);
-      G.hero.poison -= removed;
-      DCB.log(G, `You remove ${removed} Poison.`);
-    },
-  },
-};
+  library.ownMedicine = {
+    ...skill("ownMedicine", "Own Medicine", 0, "Take 1 damage. Play before ending the turn.",
+      G => DCB.dealDamage(G, "hero", 1, { ignoreStrength: true })),
+    mustPlayBeforeEndTurn: true
+  };
+  library.exhausted = {
+    ...skill("exhausted", "Exhausted", 0, "Cannot be played this battle.", () => {}),
+    unplayable: true
+  };
+})();

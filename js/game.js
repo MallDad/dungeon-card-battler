@@ -13,16 +13,11 @@ DCB.setCardToLibraryEntry = function (card, id) {
   const baseCard = DCB.CARD_LIBRARY[id];
   if (!baseCard) return card;
 
-  card.id = baseCard.id;
-  card.name = baseCard.name;
-  card.type = baseCard.type;
-  card.cost = baseCard.cost;
-  card.desc = baseCard.desc;
-  card.play = baseCard.play;
-  card.mustPlayBeforeEndTurn = baseCard.mustPlayBeforeEndTurn || false;
-  card.unplayable = baseCard.unplayable || false;
-
-  return card;
+  // Temporary forms must not inherit upgrade or play flags from the original.
+  for (const key of Object.keys(card)) {
+    if (key !== "instanceId") delete card[key];
+  }
+  return Object.assign(card, baseCard);
 };
 
 DCB.G = {
@@ -35,9 +30,10 @@ DCB.G = {
   deck: [],
   discard: [],
   hand: [],
+  equipment: [],
   artifacts: [],
-  artifactCombatState: { firstHeroTurn: true, trainingManualUsed: false, retainBlockNextTurn: false },
-  artifactTurnState: { heroBlockGained: 0, cardsPlayedThisTurn: 0, mirrorShieldTriggered: false, spikedPlatingTriggered: false, quietBellUsed: false },
+  artifactCombatState: {},
+  artifactTurnState: {},
   currentPlayingCard: null,
   hero: { hp: 50, maxHp: 50, block: 0, poison: 0, strength: 0, nextTurnEnergy: 0 },
   enemy: { name: "Goblin", hp: 30, maxHp: 30, block: 0, poison: 0, strength: 0 },
@@ -48,11 +44,13 @@ DCB.G = {
   currentMapNodeId: null,
   shopOfferNodeId: null,
   shopOffers: [],
-  defeatCause: null,
   runComplete: false,
   statsReported: false,
   personalStatsReported: false,
 };
+
+DCB.resetArtifactCombatState(DCB.G);
+DCB.resetArtifactTurnState(DCB.G);
 
 DCB.log = function (G, msg, muted = false) {
   const logBox = document.getElementById("log");
@@ -63,7 +61,18 @@ DCB.log = function (G, msg, muted = false) {
   logBox.scrollTop = logBox.scrollHeight;
 };
 
+DCB.lockBoard = function (locked) {
+  const board = document.getElementById("gameBoard");
+  if (board) board.inert = locked;
+  if (locked) {
+    const dialog = document.getElementById("overlay")?.children[0];
+    dialog?.setAttribute("tabindex", "-1");
+    dialog?.focus?.();
+  }
+};
+
 DCB.closeOverlay = function () {
+  DCB.lockBoard(false);
   const existing = document.getElementById("overlay");
   if (existing) existing.remove();
 };
@@ -76,9 +85,9 @@ DCB.applyPoison = function (G, who, amount) {
   const target = who === "hero" ? G.hero : G.enemy;
   let poisonAmount = amount;
 
-  if (who === "enemy" && DCB.hasArtifact(G, "toxicNeedle")) {
+  if (who === "enemy" && G.equipment.includes("venomRing")) {
     poisonAmount += 1;
-    DCB.log(G, "Toxic Needle adds +1 Poison.", true);
+    DCB.log(G, "Venom Ring adds +1 Poison.", true);
   }
 
   target.poison = DCB.clamp(target.poison + poisonAmount, 0, 999);
@@ -89,14 +98,10 @@ DCB.gainBlock = function (G, who, amount) {
   const target = who === "hero" ? G.hero : G.enemy;
   let blockAmount = amount;
 
-  if (
-    who === "hero" &&
-    G.currentPlayingCard &&
-    G.currentPlayingCard.type === "Skill" &&
-    DCB.hasArtifact(G, "reinforcedBuckler")
-  ) {
-    blockAmount += 1;
-    DCB.log(G, "Reinforced Buckler adds +1 Block.", true);
+  if (who === "hero" && G.currentPlayingCard) {
+    blockAmount += G.artifactCombatState.blockBonus;
+    if (G.equipment.includes("leatherBracers")) blockAmount++;
+    if (G.currentPlayingCard.level === 2 && DCB.hasArtifact(G, "ancestralKnowledge")) blockAmount += 2;
   }
 
   target.block = DCB.clamp(target.block + blockAmount, 0, 999);
@@ -112,6 +117,7 @@ DCB.gainBlock = function (G, who, amount) {
     ) {
       DCB.log(G, "Stone Sigil deals 1 damage.", true);
       DCB.dealDamage(G, "enemy", 1, { ignoreStrength: true });
+      if (G.over) return;
     }
 
     G.artifactTurnState.heroBlockGained += blockAmount;
@@ -142,6 +148,7 @@ DCB.gainBlock = function (G, who, amount) {
 
 DCB.healTarget = function (G, who, amount) {
   const target = who === "hero" ? G.hero : G.enemy;
+  if (who === "hero" && G.currentPlayingCard && G.equipment.includes("healingCharm")) amount += 3;
   const before = target.hp;
   target.hp = DCB.clamp(target.hp + amount, 0, target.maxHp);
   const healed = target.hp - before;
@@ -163,6 +170,12 @@ DCB.dealDamage = function (G, who, baseAmount, options = {}) {
   const attacker = who === "enemy" ? G.hero : G.enemy;
   const target = who === "enemy" ? G.enemy : G.hero;
   let damageBonus = 0;
+  if (who === "enemy" && !options.ignoreStrength) {
+    damageBonus += DCB.equipmentStrength(G);
+    const card = G.currentPlayingCard;
+    if (card?.type === "Attack" && card.level === 0 && DCB.hasArtifact(G, "unrefinedPower")) damageBonus += 3;
+    if (card?.level === 2 && DCB.hasArtifact(G, "ancestralKnowledge")) damageBonus += 2;
+  }
 
   if (
     who === "enemy" &&
@@ -201,11 +214,6 @@ DCB.dealDamage = function (G, who, baseAmount, options = {}) {
 
   if (target.hp <= 0) {
     const result = who === "enemy" ? "win" : "lose";
-    if (result === "lose") {
-      G.defeatCause = G.currentPlayingCard && G.currentPlayingCard.id === "ownMedicine"
-        ? "ownMedicine"
-        : "damage";
-    }
     DCB.endBattle(G, result);
   }
 };
@@ -220,7 +228,6 @@ DCB.startOfTurnPoison = function (G, who) {
 
     if (target.hp <= 0) {
       const result = who === "enemy" ? "win" : "lose";
-      if (result === "lose") G.defeatCause = "poison";
       DCB.endBattle(G, result);
     }
   }
@@ -228,11 +235,8 @@ DCB.startOfTurnPoison = function (G, who) {
 
 DCB.makeStarterDeck = function () {
   const ids = [
-    "strike", "strike", "strike", "strike", "strike",
-    "defend", "defend", "defend", "defend", "defend",
-    "quickStab",
-    "poisonDart",
-    "heal"
+    "strike", "strike", "strike", "strike", "defend", "defend", "defend",
+    "defend", "quickStrike", "poisonDart", "antidote", "heal", "barricade"
   ];
   return DCB.shuffle(ids.map(id => DCB.makeCard(id)));
 };
@@ -242,15 +246,8 @@ DCB.getCurrentDeckSize = function () {
 };
 
 DCB.getDifficultyFloor = function (visibleFloor) {
-  const floor = Math.max(1, visibleFloor);
-  const oldBossFloor = 6;
-  const newBossFloor = DCB.MAP_TEMPLATE ? DCB.MAP_TEMPLATE.length : 9;
-
-  if (floor <= 2) return floor;
-  if (newBossFloor <= 2) return Math.min(floor, oldBossFloor);
-
-  const scaledFloor = 2 + ((floor - 2) * (oldBossFloor - 2)) / (newBossFloor - 2);
-  return Math.min(oldBossFloor, scaledFloor);
+  const span = Math.max(1, DCB.MAP_TEMPLATE.length - 1);
+  return 1 + 5 * DCB.clamp(visibleFloor - 1, 0, span) / span;
 };
 
 DCB.formatPercent = function (value) {
@@ -313,135 +310,9 @@ DCB.recordPersonalRun = function (won) {
   return stats;
 };
 
-DCB.ACHIEVEMENTS = [
-  {
-    id: "zenKickingAss",
-    name: "Zen and the Art of Kicking Ass",
-    desc: "Win with 7 or more Strength.",
-    isUnlocked: (won) => won && DCB.G.hero.strength >= 7
-  },
-  {
-    id: "skinOfYourTeeth",
-    name: "Skin of Your Teeth",
-    desc: "Win with 1 HP left.",
-    isUnlocked: (won) => won && DCB.G.hero.hp === 1
-  },
-  {
-    id: "thatsImpossible",
-    name: "That's Impossible",
-    desc: "Win with full HP.",
-    isUnlocked: (won) => won && DCB.G.hero.hp === DCB.G.hero.maxHp
-  },
-  {
-    id: "darkAssassin",
-    name: "Dark Assassin",
-    desc: "Win with 4 or more Poison cards in your deck.",
-    isUnlocked: (won) => {
-      const poisonCardIds = new Set(["poisonDart", "poisonBlade", "poisonMaster"]);
-      return won && DCB.getAllDeckCards().filter(card => poisonCardIds.has(card.id)).length >= 4;
-    }
-  },
-  {
-    id: "ninjaTurtle",
-    name: "Ninja Turtle",
-    desc: "Win with Shield Bash, Barricade, and 2 or more Iron Wall/Defend+ cards.",
-    isUnlocked: (won) => {
-      const cards = DCB.getAllDeckCards();
-      const hasShieldBash = cards.some(card => card.id === "shieldBash");
-      const hasBarricade = cards.some(card => card.id === "barricade" || card.id === "barricadePlus");
-      const defensivePayoffs = cards.filter(card => card.id === "bigShield" || card.id === "defendPlus").length;
-      return won && hasShieldBash && hasBarricade && defensivePayoffs >= 2;
-    }
-  },
-  {
-    id: "oneInchPunch",
-    name: "One Inch Punch",
-    desc: "Win with 5 or more Flurry, Tactician, Master Tactician, Adrenaline, or Quick Stab+ cards.",
-    isUnlocked: (won) => {
-      const comboCardIds = new Set(["flurry", "tactician", "masterTactician", "adrenaline", "quickStabPlus"]);
-      return won && DCB.getAllDeckCards().filter(card => comboCardIds.has(card.id)).length >= 5;
-    }
-  },
-  {
-    id: "ownGoal",
-    name: "Own Goal",
-    desc: "Die by Own Medicine.",
-    isUnlocked: (won) => !won && DCB.G.defeatCause === "ownMedicine"
-  },
-  {
-    id: "pleb",
-    name: "Pleb",
-    desc: "Get killed by an Elite.",
-    isUnlocked: (won) => !won && DCB.G.nodeType === "elite"
-  },
-];
-
-DCB.loadUnlockedAchievements = function () {
-  try {
-    const storedAchievements = JSON.parse(localStorage.getItem("dcbAchievements") || "[]");
-    return Array.isArray(storedAchievements) ? storedAchievements : [];
-  } catch (error) {
-    return [];
-  }
-};
-
-DCB.saveUnlockedAchievements = function (achievementIds) {
-  try {
-    localStorage.setItem("dcbAchievements", JSON.stringify(achievementIds));
-  } catch (error) {
-    DCB.log(DCB.G, "Achievements could not be saved in this browser.", true);
-  }
-};
-
-DCB.evaluateAchievements = function (won) {
-  const unlocked = new Set(DCB.loadUnlockedAchievements());
-  const newlyUnlocked = [];
-
-  DCB.ACHIEVEMENTS.forEach((achievement) => {
-    if (!unlocked.has(achievement.id) && achievement.isUnlocked(won)) {
-      unlocked.add(achievement.id);
-      newlyUnlocked.push(achievement);
-    }
-  });
-
-  if (newlyUnlocked.length > 0) {
-    DCB.saveUnlockedAchievements([...unlocked]);
-  }
-
-  return {
-    unlockedIds: unlocked,
-    newlyUnlocked
-  };
-};
-
-DCB.createAchievementsHtml = function (achievementResults) {
-  const achievementTiles = DCB.ACHIEVEMENTS.map((achievement) => {
-    const unlocked = achievementResults.unlockedIds.has(achievement.id);
-    const newlyUnlocked = achievementResults.newlyUnlocked.some(newAchievement => newAchievement.id === achievement.id);
-    const classes = `statTile achievementTile${unlocked ? " unlocked" : ""}${newlyUnlocked ? " new" : ""}`;
-    const status = newlyUnlocked ? "New" : (unlocked ? "Unlocked" : "Locked");
-
-    return `
-      <div class="${classes}">
-        <div class="statLabel">${status}</div>
-        <div class="achievementName">${achievement.name}</div>
-        <div class="achievementDesc">${achievement.desc}</div>
-      </div>
-    `;
-  }).join("");
-
-  return `
-    <div class="finalStatsHeader">Achievements</div>
-    <div class="finalStatsGrid achievementsGrid">
-      ${achievementTiles}
-    </div>
-  `;
-};
-
 DCB.createFinalStatsSection = function (won) {
   const deckSize = DCB.getCurrentDeckSize();
   const personalStats = DCB.recordPersonalRun(won);
-  const achievementResults = DCB.evaluateAchievements(won);
   const section = document.createElement("div");
   section.className = "finalStats";
   section.innerHTML = `
@@ -460,7 +331,6 @@ DCB.createFinalStatsSection = function (won) {
         <div class="statValue">${DCB.formatNumber(personalStats.highestWinningStreak)}</div>
       </div>
     </div>
-    ${DCB.createAchievementsHtml(achievementResults)}
     <div class="finalStatsHeader">Global Run Stats</div>
     <div class="finalStatsGrid">
       <div class="statTile">
@@ -524,8 +394,11 @@ DCB.drawCards = function (G, n) {
   for (let i = 0; i < n; i++) {
     if (G.deck.length === 0) {
       if (G.discard.length === 0) break;
-      G.deck = DCB.shuffle(G.discard);
-      G.discard = [];
+      // Hold played draw cards out of reshuffles until next turn, even in tiny decks.
+      const held = G.artifactTurnState.drawCardsPlayed;
+      G.deck = DCB.shuffle(G.discard.filter(card => !held.has(card)));
+      if (!G.deck.length) break;
+      G.discard = G.discard.filter(card => held.has(card));
       DCB.log(G, "Shuffled discard into deck.", true);
     }
     const card = G.deck.pop();
@@ -575,14 +448,16 @@ DCB.rollEnemyIntent = function (G) {
   const bigAttack = 10 + Math.floor((f - 1) * 2);
   const blockAmt = 6 + Math.floor((f - 1) * 1.2);
   const poisonAmt = 2 + Math.floor((f - 1) * 0.6);
+  const strength = G.enemy.strength;
 
   const options = [
-    { type: "attack", label: `Attack (${attackBase})`, do: () => DCB.dealDamage(G, "hero", attackBase), w: 5 },
+    { type: "attack", damage: attackBase + strength, label: `Attack (${attackBase + strength})`, do: () => DCB.dealDamage(G, "hero", attackBase), w: 5 },
     { type: "block", label: `Guard (+${blockAmt} Block)`, do: () => DCB.gainBlock(G, "enemy", blockAmt), w: 3 },
-    { type: "big", label: `Heavy Hit (${bigAttack})`, do: () => DCB.dealDamage(G, "hero", bigAttack), w: 2 },
+    { type: "big", damage: bigAttack + strength, label: `Heavy Hit (${bigAttack + strength})`, do: () => DCB.dealDamage(G, "hero", bigAttack), w: 2 },
     {
       type: "poison",
-      label: `Toxic Jab (4 + ${poisonAmt} Poison)`,
+      damage: 4 + strength,
+      label: `Toxic Jab (${4 + strength} + ${poisonAmt} Poison)`,
       do: () => {
         DCB.dealDamage(G, "hero", 4);
         if (!G.over) DCB.applyPoison(G, "hero", poisonAmt);
@@ -605,9 +480,9 @@ DCB.startHeroTurn = function (G) {
   DCB.resetArtifactTurnState(G);
   G.energy = G.maxEnergy + (G.hero.nextTurnEnergy || 0);
 
-  if (G.artifactCombatState.firstHeroTurn && DCB.hasArtifact(G, "quickGrip")) {
+  if (G.artifactCombatState.firstHeroTurn && G.equipment.includes("adventurerBoots")) {
     G.energy += 1;
-    DCB.log(G, "Quick Grip gives +1 energy this turn.", true);
+    DCB.log(G, "Adventurer Boots gives +1 energy this turn.", true);
   }
 
   if (G.hero.nextTurnEnergy > 0) {
@@ -618,7 +493,8 @@ DCB.startHeroTurn = function (G) {
   DCB.log(G, "— Your turn —", true);
 
   if (G.artifactCombatState.retainBlockNextTurn) {
-    G.artifactCombatState.retainBlockNextTurn = false;
+    G.hero.block = Math.min(G.hero.block, G.artifactCombatState.retainBlockNextTurn);
+    G.artifactCombatState.retainBlockNextTurn = 0;
     if (G.hero.block > 0) {
       DCB.log(G, `You retain ${G.hero.block} Block.`, true);
     }
@@ -626,7 +502,7 @@ DCB.startHeroTurn = function (G) {
     G.hero.block = 0;
   }
 
-  if (G.artifactCombatState.firstHeroTurn && DCB.hasArtifact(G, "cushionedBoots")) {
+  if (G.artifactCombatState.firstHeroTurn && G.equipment.includes("reinforcedArmour")) {
     DCB.gainBlock(G, "hero", 6);
   }
 
@@ -644,7 +520,7 @@ DCB.startHeroTurn = function (G) {
 };
 
 DCB.endHeroTurn = function (G) {
-  if (G.over || G.turn !== "hero") return;
+  if (G.over || G.pendingDiscard || G.turn !== "hero" || !DCB.isCombatNode(G.nodeType)) return;
 
   const requiredCards = DCB.getRequiredHandCards(G);
   if (requiredCards.length > 0) {
@@ -691,10 +567,10 @@ DCB.enemyTurn = function (G) {
 };
 
 DCB.playCardAtIndex = function (G, idx) {
-  if (G.over || G.turn !== "hero") return;
+  if (G.over || G.pendingDiscard || G.turn !== "hero" || !DCB.isCombatNode(G.nodeType)) return;
 
   const card = G.hand[idx];
-  if (!card) return;
+  if (!card || card.unplayable) return;
 
   let cardCost = card.cost;
   const quietBellDiscount =
@@ -715,6 +591,7 @@ DCB.playCardAtIndex = function (G, idx) {
   G.energy -= cardCost;
   G.hand.splice(idx, 1);
   G.discard.push(card);
+  if (card.draws || card.id === "secondWind") G.artifactTurnState.drawCardsPlayed.add(card);
 
   DCB.log(G, `You play ${card.name}.`);
   if (quietBellDiscount) {
@@ -723,20 +600,20 @@ DCB.playCardAtIndex = function (G, idx) {
   }
 
   G.currentPlayingCard = card;
+  const fullyUpgraded = card.level === 2;
   card.play(G, card);
   G.currentPlayingCard = null;
 
-  if (G.over) {
-    DCB.renderAll();
-    return;
+  if (!G.over && card.type === "Attack" && G.artifactCombatState.envenom) {
+    DCB.applyPoison(G, "enemy", G.artifactCombatState.envenom);
   }
-
-  DCB.afterCardPlayed(G);
-  if (G.over) {
-    DCB.renderAll();
-    return;
+  if (!G.over) DCB.afterCardPlayed(G);
+  if (!G.over && fullyUpgraded && !G.artifactTurnState.quillUsed && DCB.hasArtifact(G, "scholarsQuill")) {
+    G.artifactTurnState.quillUsed = true;
+    G.artifactTurnState.drawCardsPlayed.add(card);
+    DCB.drawCards(G, 1);
   }
-
+  if (!G.over && G.pendingDiscard) DCB.showDiscardOneCardModal(G.pendingDiscard);
   DCB.renderAll();
 };
 
@@ -788,46 +665,31 @@ DCB.endBattle = function (G, result) {
   if (result === "win") {
     const f = DCB.getDifficultyFloor(G.floor);
     let goldEarned = 15 + Math.floor(f * 2);
-    let rewardCount = 3;
 
     if (G.nodeType === "elite") {
+      G.defeatedElite = true;
       goldEarned = 30 + Math.floor(f * 3);
-      rewardCount = 5;
     } else if (G.nodeType === "boss") {
       goldEarned = 75 + Math.floor(f * 5);
-      rewardCount = 5;
     }
 
     G.gold += goldEarned;
 
-    DCB.log(G, `✅ You defeated the ${G.enemy.name}!`);
+    DCB.log(G, `You defeated the ${G.enemy.name}!`);
     DCB.log(G, `You gain ${goldEarned} gold.`, true);
-
-    if (G.nodeType !== "boss") {
-      const healAmt = 6 + Math.floor(f * 0.5);
-      G.hero.hp = DCB.clamp(G.hero.hp + healAmt, 0, G.hero.maxHp);
-      DCB.log(G, `You catch your breath and heal ${healAmt} HP.`, true);
-    }
-
-    if (DCB.hasArtifact(G, "smithsEmber")) {
-      const result = DCB.upgradeRandomUpgradeableCard(G);
-      if (result) {
-        DCB.log(G, `Smith's Ember upgrades ${result.oldCard.name} to ${result.upgradedCard.name}.`, true);
-      } else {
-        DCB.log(G, "Smith's Ember finds no upgradeable cards.", true);
-      }
-    }
 
     if (G.nodeType === "boss") {
       G.runComplete = true;
       DCB.showVictoryModal();
-    } else if (G.nodeType === "elite") {
-      DCB.showArtifactRewardModal(DCB.artifactRewardChoices(G));
     } else {
-      DCB.showRewardModal(DCB.rewardChoices(rewardCount));
+      DCB.resetCombatStateAfterBattle(G);
+      const next = G.nodeType === "elite"
+        ? () => DCB.showArtifactRewardModal(DCB.artifactRewardChoices(G))
+        : DCB.returnToMapAfterRoom;
+      DCB.showUpgradeCardModal(next, 1, `Victory · +${goldEarned} gold`);
     }
   } else {
-    DCB.log(G, `💀 You were defeated on Map Row ${G.floor}.`);
+    DCB.log(G, `You were defeated on Map Row ${G.floor}.`);
     document.getElementById("endTurnBtn").disabled = true;
     G.runComplete = true;
     DCB.showDefeatModal();
@@ -836,52 +698,99 @@ DCB.endBattle = function (G, result) {
   DCB.renderAll();
 };
 
+const cardFamilies = {
+  sword: ["strike", "strikePlus", "powerStrike", "cleave"],
+  shield: ["defend", "defendPlus", "ironWall", "shieldBash"],
+  bolt: ["quickStrike", "quickStrikePlus", "lightningBlade", "flurry", "fireball"],
+  venom: ["poisonDart", "poisonBlade", "venomFang", "poisonMaster", "envenom"],
+  leaf: ["antidote", "cure", "purify", "secondWind"],
+  potion: ["heal", "healingPotion", "elixirOfLife", "adrenaline", "ownMedicine"],
+  wall: ["barricade", "barricadePlus", "forceField", "fortify"],
+  scroll: ["tactician", "exhausted"]
+};
+
+DCB.drawCardFace = function (node, card, cost = card.cost) {
+  const { el } = DCB;
+  const family = Object.keys(cardFamilies).find(key => cardFamilies[key].includes(card.id));
+  const level = ["Level 1", "Level 2", "Final"][card.level] || "Special";
+  node.appendChild(el("span", { class: "top" }, [
+    el("span", { class: "cost", text: String(cost), "aria-label": cost + " energy" }),
+    el("span", { class: "cname", text: card.name })
+  ]));
+  node.appendChild(el("img", { class: "cardArt", src: "assets/" + family + ".svg", alt: "" }));
+  node.appendChild(el("span", { class: "desc", text: card.desc }));
+  node.appendChild(el("span", { class: "ctype", text: card.type + " · " + level }));
+};
+
 DCB.renderAll = function () {
-  document.getElementById("floorText").textContent = `Map Row ${Math.max(0, DCB.G.floor)}`;
-  document.getElementById("goldText").textContent = `Gold: ${DCB.G.gold}`;
-  document.getElementById("energyText").textContent = `Energy: ${DCB.G.energy}/${DCB.G.maxEnergy}`;
-  document.getElementById("deckText").textContent = `Deck: ${DCB.G.deck.length}`;
-  document.getElementById("discardText").textContent = `Discard: ${DCB.G.discard.length}`;
-  document.getElementById("artifactText").textContent = `Artifacts: ${DCB.G.artifacts.length}`;
+  const { G } = DCB;
+  const byId = id => document.getElementById(id);
+  const show = (id, value) => { byId(id).textContent = value; };
+  show("floorText", `Floor ${G.floor}/${G.map.length}`);
+  show("nodeText", DCB.nodeLabel(G.nodeType));
+  show("goldText", G.gold + " gold");
+  show("energyText", `Energy ${G.energy}/${G.maxEnergy}`);
+  show("deckText", "Draw pile " + G.deck.length);
+  show("discardText", "Discard " + G.discard.length);
+  show("artifactText", "Artifacts " + G.artifacts.length);
+  show("gearCount", "Equipment " + G.equipment.length + "/3");
+  show("strengthText", `Strength · Equipment +${DCB.equipmentStrength(G)} · Combat +${G.hero.strength}`);
+  show("enemyName", G.enemy.name);
+  for (const side of ["hero", "enemy"]) {
+    const actor = G[side];
+    show(side + "HpText", `${actor.hp} / ${actor.maxHp} HP`);
+    byId(side + "HpFill").style.width = DCB.clamp(actor.hp / actor.maxHp * 100, 0, 100) + "%";
+    show(side + "BlockText", "Block " + actor.block);
+    show(side + "PoisonText", "Poison " + actor.poison);
+    show(side + "Strength", "Strength +" + (actor.strength + (side === "hero" ? DCB.equipmentStrength(G) : 0)));
+  }
 
-  const nodeEl = document.getElementById("nodeText");
-  nodeEl.textContent = DCB.nodeLabel(DCB.G.nodeType);
-  nodeEl.className = `badge ${DCB.nodeBadgeClass(DCB.G.nodeType)}`;
-
-  document.getElementById("heroHpText").textContent = `HP: ${DCB.G.hero.hp}/${DCB.G.hero.maxHp} (Str ${DCB.G.hero.strength})`;
-  document.getElementById("heroBlockText").textContent = `Block: ${DCB.G.hero.block}`;
-  document.getElementById("heroPoisonText").textContent = `Poison: ${DCB.G.hero.poison}`;
-  document.getElementById("heroHpFill").style.width = `${DCB.clamp((DCB.G.hero.hp / DCB.G.hero.maxHp) * 100, 0, 100)}%`;
-
-  document.getElementById("enemyHpText").textContent = `${DCB.G.enemy.name} HP: ${DCB.G.enemy.hp}/${DCB.G.enemy.maxHp} (Str ${DCB.G.enemy.strength})`;
-  document.getElementById("enemyBlockText").textContent = `Block: ${DCB.G.enemy.block}`;
-  document.getElementById("enemyPoisonText").textContent = `Poison: ${DCB.G.enemy.poison}`;
-  document.getElementById("enemyHpFill").style.width = `${DCB.clamp((DCB.G.enemy.hp / DCB.G.enemy.maxHp) * 100, 0, 100)}%`;
-
-  const inCombat = DCB.isCombatNode(DCB.G.nodeType);
-  const requiredCards = DCB.getRequiredHandCards(DCB.G);
-
-  document.getElementById("intentText").textContent =
-    inCombat
-      ? ((DCB.G.enemyIntent && !DCB.G.over) ? DCB.G.enemyIntent.label : (DCB.G.over ? "Battle ended" : "—"))
-      : "No enemy here";
+  const inCombat = DCB.isCombatNode(G.nodeType);
+  const requiredCards = DCB.getRequiredHandCards(G);
+  const active = inCombat && !G.over;
+  for (const id of ["enemyPanel", "foe", "turn"]) byId(id).hidden = !active;
+  byId("openMap").hidden = active;
+  const [move, effect] = active && G.enemyIntent
+    ? G.enemyIntent.label.split(" (") : ["Choose your path", ""];
+  show("intentText", active && G.enemyIntent ? `Enemy: ${move}` : move);
+  show("intentEffect", effect.replace(")", "").replace(/^(\d+)/, "$1 damage"));
+  let forecast = "";
+  if (active && G.enemy.poison >= G.enemy.hp) {
+    forecast = "Poison defeats the enemy before it acts";
+  } else if (active && G.enemyIntent?.damage && G.hero.block) {
+    const through = G.enemyIntent.damage - G.hero.block;
+    if (through > 0) forecast = `${through} damage through Block`;
+    else forecast = G.enemyIntent.type === "poison" ? "Hit blocked · Poison still applies" : "Hit fully blocked";
+  }
+  show("blockForecast", forecast);
 
   const endTurnBtn = document.getElementById("endTurnBtn");
   endTurnBtn.disabled =
-    (DCB.G.over || DCB.G.turn !== "hero" || !inCombat || DCB.G.runComplete || requiredCards.length > 0);
+    (DCB.G.over || DCB.G.pendingDiscard > 0 || DCB.G.turn !== "hero" || !inCombat || DCB.G.runComplete || requiredCards.length > 0);
   endTurnBtn.title = requiredCards.length > 0
     ? `Play ${requiredCards[0].name} before ending your turn.`
     : "";
 
-  const artifactShelf = document.getElementById("artifactShelf");
-  artifactShelf.innerHTML = "";
-  DCB.G.artifacts.forEach((artifact) => {
-    artifactShelf.appendChild(DCB.el("div", {
-      class: "artifactPill",
-      title: artifact.desc,
-      text: artifact.name
-    }));
-  });
+  const gearShelf = document.getElementById("gearShelf");
+  function shelf(container, title, items) {
+    container.innerHTML = "";
+    if (!items.length) return;
+    container.appendChild(DCB.el("h3", { text: title }));
+    for (const item of items) {
+      container.appendChild(DCB.el("strong", { text: item.name }));
+      container.appendChild(DCB.el("span", { text: item.desc }));
+    }
+  }
+  shelf(gearShelf, "Equipment", G.equipment.map(id => DCB.EQUIPMENT[id]));
+  shelf(byId("artifactShelf"), "Artifacts", G.artifacts);
+  const { envenom, blockBonus, retainBlockNextTurn } = G.artifactCombatState;
+  show("combatEffects", [
+    active && `Cards played this turn ${DCB.getCardsPlayedThisTurn(G)}`,
+    envenom && `Attacks apply ${envenom} Poison`,
+    blockBonus && `Block cards +${blockBonus}`,
+    retainBlockNextTurn && `Retain ${retainBlockNextTurn === Infinity ? "all" : "up to " + retainBlockNextTurn} unused Block next turn`,
+    G.hero.nextTurnEnergy && `Next turn +${G.hero.nextTurnEnergy} energy`
+  ].filter(Boolean).join(" · "));
 
   const handEl = document.getElementById("hand");
   handEl.innerHTML = "";
@@ -894,26 +803,26 @@ DCB.renderAll = function () {
       card.cost > 0
         ? card.cost - 1
         : card.cost;
-    const canPlay = (!card.unplayable && !DCB.G.over && DCB.G.turn === "hero" && cardCost <= DCB.G.energy);
+    const canPlay = inCombat && !card.unplayable && !DCB.G.over && !DCB.G.pendingDiscard &&
+      DCB.G.turn === "hero" && cardCost <= DCB.G.energy;
     const tagClass = card.type.toLowerCase();
 
-    const node = DCB.el("div", {
-    class: "card " + tagClass + (canPlay ? "" : " disabled"),
-    title: card.unplayable ? "Cannot be played" : (canPlay ? "Click to play" : "Not enough energy")
+    const node = DCB.el("button", {
+      class: "card " + tagClass + (canPlay ? "" : " disabled"),
+      title: card.unplayable ? "Cannot be played" : (canPlay ? "Click to play" : "Not enough energy")
     });
-        
-    node.appendChild(DCB.el("div", { class: "tag " + tagClass, text: card.type }));
-    node.appendChild(DCB.el("div", { class: "top" }, [
-      DCB.el("div", { class: "cost", text: String(card.cost) }),
-      DCB.el("div", {}, [
-        DCB.el("div", { class: "cname", text: card.name }),
-        DCB.el("div", { class: "ctype", text: "Card" })
-      ])
-    ]));
-    node.appendChild(DCB.el("div", { class: "desc", text: card.desc }));
 
-    node.addEventListener("click", () => {
-      if (canPlay) DCB.playCardAtIndex(DCB.G, idx);
+    node.disabled = !canPlay;
+    DCB.drawCardFace(node, card, cardCost);
+
+    node.addEventListener("click", event => {
+      if (!canPlay) return;
+      DCB.playCardAtIndex(G, idx);
+      if (event?.detail === 0 && !byId("overlay")) {
+        const next = handEl.children[idx];
+        const fallback = handEl.querySelector(":enabled") || endTurnBtn;
+        (next && !next.disabled ? next : fallback).focus();
+      }
     });
 
     handEl.appendChild(node);
@@ -924,6 +833,7 @@ DCB.newRun = function () {
   DCB.closeOverlay();
 
   DCB.G.floor = 0;
+  DCB.G.defeatedElite = false;
   DCB.G.nodeType = "start";
   DCB.G.turn = "hero";
   DCB.G.energy = 3;
@@ -932,11 +842,12 @@ DCB.newRun = function () {
   DCB.G.deck = DCB.makeStarterDeck();
   DCB.G.discard = [];
   DCB.G.hand = [];
+  DCB.G.equipment = [];
   DCB.G.artifacts = [];
   DCB.G.currentPlayingCard = null;
+  DCB.G.hero = { hp: 50, maxHp: 50, block: 0, poison: 0, strength: 0, nextTurnEnergy: 0 };
   DCB.resetArtifactCombatState(DCB.G);
   DCB.resetArtifactTurnState(DCB.G);
-  DCB.G.hero = { hp: 50, maxHp: 50, block: 0, poison: 0, strength: 0, nextTurnEnergy: 0 };
   DCB.G.enemy = { name: "No Enemy", hp: 1, maxHp: 1, block: 0, poison: 0, strength: 0 };
   DCB.G.enemyIntent = null;
   DCB.G.over = false;
@@ -945,7 +856,6 @@ DCB.newRun = function () {
   DCB.G.currentMapNodeId = null;
   DCB.G.shopOfferNodeId = null;
   DCB.G.shopOffers = [];
-  DCB.G.defeatCause = null;
   DCB.G.runComplete = false;
   DCB.G.statsReported = false;
   DCB.G.personalStatsReported = false;
@@ -966,9 +876,26 @@ document.addEventListener("DOMContentLoaded", () => {
   const showDeckBtn = document.getElementById("showDeckBtn");
 
   endTurnBtn.addEventListener("click", () => DCB.endHeroTurn(DCB.G));
-  newRunBtn.addEventListener("click", () => DCB.newRun());
+  newRunBtn.addEventListener("click", () => {
+    if (window.confirm("Abandon this run and start a new one?")) DCB.newRun();
+  });
+  document.getElementById("openMap").addEventListener("click", () => DCB.showMapModal());
+  const journal = document.getElementById("journal");
+  const toggle = document.getElementById("logBtn");
+  function toggleLog() {
+    journal.hidden = !journal.hidden;
+    toggle.setAttribute("aria-expanded", String(!journal.hidden));
+    const log = document.getElementById("log");
+    log.scrollTop = log.scrollHeight;
+    (journal.hidden ? toggle : log).focus();
+  }
+  toggle.addEventListener("click", toggleLog);
+  document.getElementById("closeLog").addEventListener("click", toggleLog);
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape" && !journal.hidden && !document.getElementById("overlay")) toggleLog();
+  });
   showMapBtn.addEventListener("click", () => DCB.showMapModal());
-  showDeckBtn.addEventListener("click", () => DCB.showDeckListModal());
+  showDeckBtn.addEventListener("click", () => DCB.showDeckListModal(() => showDeckBtn.focus()));
   window.addEventListener("resize", DCB.rerenderOpenMapOnResize);
 
   DCB.newRun();
