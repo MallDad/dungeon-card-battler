@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 320">
+<defs>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#285060"/><stop offset=".42" stop-color="#ef9859"/><stop offset=".75" stop-color="#ffd28a"/></linearGradient>
+ <pattern id="fir" width="67" height="120" patternUnits="userSpaceOnUse"><path fill="#0e2330" d="M0 120V91L7 70H2L10 52H6L14 34 12 35 19 5 26 35 23 34 31 54 27 52 38 76 31 72 42 97 47 75 44 76 52 59 49 61 56 29 62 59 60 57 67 74V120Z"/></pattern>
+ <pattern id="ink" width="5" height="4" patternUnits="userSpaceOnUse"><path stroke="#162f3a" opacity=".14" d="M0 4 5 0"/></pattern>
+</defs>
+<path fill="url(#sky)" d="M0 0h1440v320H0z"/>
+<circle fill="#ffe4a2" cx="720" cy="153" r="121"/>
+<path fill="#ffce8e" opacity=".65" d="M226 64 506 56 549 69 739 74 464 76 442 65ZM800 95l144-12 26-15 175-3-103 11-31 16ZM381 103l236 2 43 6-167 3Z"/>
+<path fill="#aa6652" d="M0 300V105L312 44 468 143 543 92 656 210 743 172 812 194 920 93 961 118 1002 76 1257 153 1440 66V320Z"/>
+<path fill="#ffd59b" d="m543 92 87 91-73-50 9 19-31-33-47 20zm377 1-66 62 52-31-2 11 21-24 25 7Z"/>
+<path fill="#395865" d="M0 0H175L328 129 446 62 491 140 517 137 650 260 784 234 876 178 894 182 1026 44 1084 104 1144 89 1197 113 1330 0H1440V320H0Z"/>
+<path fill="#f6ae72" d="M446 62 491 140 517 137 603 216 501 153 477 158 459 111 464 136 439 89 404 116ZM1026 44 934 181 968 103 884 213 900 180Z"/>
+<path fill="#1d3b48" d="M0 0H78L162 62 229 47 301 132 452 169 552 222 736 285 962 194 1073 148 1172 55 1212 66 1345 0H1440V320H0Z"/>
+<path fill="#132e3b" d="M500 240V136h12V99l15-44 13 44v62h17v-30l10-24 10 24v51h16v-15h8v14h9v-14h8v76Zm380-10v-86l10-32 11 32v12h21v-39l14-57 14 57v120Z"/>
+<path fill="#ffc76f" d="M523 117h5v16h-5zM566 147h3v10h-3zm367-19h5v16h-5zm-46 37h4v11h-4z"/>
+<path fill="url(#fir)" d="M0 3 197 120 395 170 604 243 758 290 962 200 1320 106 1440 26V320H0Z"/>
+<path fill="#0e2330" d="M0 132 270 198 505 232 708 287 823 270 992 237 1231 160 1440 135V320H0Z"/>
+<path d="M0 0H1440V320H0Z" fill="url(#ink)"/>
+</svg>

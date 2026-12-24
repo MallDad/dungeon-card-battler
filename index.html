@@ -4,96 +4,72 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>Dungeon Card Battler</title>
-  <link rel="stylesheet" href="style.css?v=20260519d">
+  <link rel="stylesheet" href="style.css?v=20261223b">
 </head>
 <body>
-  <div class="wrap">
-    <h1>Dungeon Card Battler</h1>
-    <p class="sub">Play cards, manage your deck, and climb the dungeon map.</p>
-
-    <div class="grid">
-      <div class="panel">
-        <div class="row" style="margin-bottom:10px;">
-          <div>
-            <div class="big">Hero</div>
-            <div class="row" style="margin-top:6px;">
-              <div class="hpbar" title="Hero HP">
-                <div id="heroHpFill" class="hpfill"></div>
-              </div>
-              <div class="badge" id="heroHpText">HP</div>
-              <div class="badge" id="heroBlockText">Block: 0</div>
-              <div class="badge" id="heroPoisonText">Poison: 0</div>
-            </div>
-          </div>
-
-          <div class="spacer"></div>
-
-          <div>
-            <div class="big">Enemy</div>
-            <div class="row" style="margin-top:6px;">
-              <div class="hpbar" title="Enemy HP">
-                <div id="enemyHpFill" class="hpfill enemy"></div>
-              </div>
-              <div class="badge" id="enemyHpText">HP</div>
-              <div class="badge" id="enemyBlockText">Block: 0</div>
-              <div class="badge" id="enemyPoisonText">Poison: 0</div>
-            </div>
-          </div>
-        </div>
-
-        <div class="row" style="margin-bottom:10px;">
-          <div class="badge" id="floorText">Map Row 0</div>
-          <div class="badge" id="nodeText">Start</div>
-          <div class="badge gold" id="goldText">Gold: 50</div>
-          <div class="badge" id="energyText">Energy: 3/3</div>
-          <div class="badge" id="deckText">Deck: 0</div>
-          <div class="badge" id="discardText">Discard: 0</div>
-          <div class="badge" id="artifactText">Artifacts: 0</div>
-        </div>
-
-        <div class="row" style="margin-bottom:10px;">
-          <button id="showDeckBtn" class="btn">Deck</button>
-          <button id="showMapBtn" class="btn warn">Map</button>
-        </div>
-
-        <div class="intent">
-          <div class="intentBox">
-            <div class="mini">Enemy intent</div>
-            <div id="intentText" class="big">—</div>
-          </div>
-          <div class="mini">Greyed out cards need more energy. The map button is available between and during encounters.</div>
-        </div>
-
-        <div class="artifactShelf" id="artifactShelf"></div>
-
-        <div style="margin-top:12px;">
-          <div class="row" style="margin: 6px 0 8px;">
-            <div class="big">Your hand</div>
-            <button id="endTurnBtn" class="btn primary" style="margin-left:12px;">End Turn</button>
-          </div>
-          <div id="hand" class="cards"></div>
-        </div>
+  <main id="gameBoard">
+    <nav>
+      <h1>Dungeon Card Battler</h1>
+      <strong id="floorText"></strong>
+      <span id="nodeText"></span>
+      <strong id="goldText"></strong>
+      <button id="showDeckBtn">Deck</button>
+      <button id="showMapBtn">Map</button>
+      <button id="logBtn" aria-controls="journal" aria-expanded="false">Log</button>
+      <button id="newRunBtn">New Run</button>
+    </nav>
+    <aside id="journal" hidden>
+      <div class="row"><h2>Battle log</h2><button id="closeLog">Close</button></div>
+      <div id="log" tabindex="0"></div>
+    </aside>
+    <section class="stage" aria-label="Battle">
+      <img class="portrait knight" src="assets/knight.svg" alt="">
+      <div class="fighter hero">
+        <h2>Hero</h2>
+        <strong id="heroHpText"></strong>
+        <div class="hpbar"><div id="heroHpFill"></div></div>
+        <div class="conditions"><span id="heroBlockText"></span><span id="heroPoisonText"></span></div>
+        <span id="heroStrength"></span>
       </div>
-
-      <div class="panel">
-        <div class="row" style="margin-bottom: 8px;">
-          <div class="big">Battle Log</div>
-          <div class="spacer"></div>
-          <button id="newRunBtn" class="btn danger">New Run</button>
-        </div>
-        <div id="log" class="log"></div>
-        <div class="footer">
-          Block resets each turn. Poison deals damage at the start of that character’s turn, then decreases by 1.
-        </div>
+      <div class="intent" aria-live="polite">
+        <h2 id="intentText"></h2>
+        <strong id="intentEffect"></strong>
+        <span id="blockForecast"></span>
+        <button class="primary" id="openMap">Open map</button>
       </div>
-    </div>
-  </div>
+      <div class="fighter enemy" id="enemyPanel">
+        <h2 id="enemyName"></h2>
+        <strong id="enemyHpText"></strong>
+        <div class="hpbar"><div id="enemyHpFill"></div></div>
+        <div class="conditions"><span id="enemyBlockText"></span><span id="enemyPoisonText"></span></div>
+        <span id="enemyStrength"></span>
+      </div>
+      <img class="portrait foe" id="foe" src="assets/foe.svg" alt="">
+    </section>
+    <section class="table">
+      <div class="turn" id="turn">
+        <strong id="energyText"></strong>
+        <span id="deckText"></span>
+        <span id="discardText"></span>
+        <button id="endTurnBtn" class="primary">End Turn</button>
+      </div>
+      <div id="hand" aria-label="Your hand"></div>
+      <details>
+        <summary><span id="gearCount"></span><span id="artifactText"></span>Effects &amp; rules</summary>
+        <div id="combatEffects"></div>
+        <div id="strengthText"></div>
+        <div id="gearShelf"></div>
+        <div id="artifactShelf"></div>
+        <p>Block resets each turn. Poison deals damage at the start of the affected character’s turn, then decreases by 1. Played draw cards stay in the discard pile until next turn. You can check the map during combat.</p>
+      </details>
+    </section>
+  </main>
 
-  <script src="js/utils.js?v=20260519d"></script>
-  <script src="js/cards.js?v=20260519d"></script>
-  <script src="js/map.js?v=20260519d"></script>
-  <script src="js/rooms.js?v=20260519d"></script>
-  <script src="js/artifacts.js?v=20260519d"></script>
-  <script src="js/game.js?v=20260519d"></script>
+  <script src="js/utils.js?v=20261223b"></script>
+  <script src="js/cards.js?v=20261223c"></script>
+  <script src="js/map.js?v=20261223b"></script>
+  <script src="js/rooms.js?v=20261223c"></script>
+  <script src="js/artifacts.js?v=20261223c"></script>
+  <script src="js/game.js?v=20261223c"></script>
 </body>
 </html>

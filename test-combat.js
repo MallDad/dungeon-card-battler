@@ -1,49 +1,110 @@
-const fs = require("fs");
-const vm = require("vm");
-
-const context = {
-  window: {},
-  console,
-  Math,
-  document: {
-    addEventListener: () => {}
-  }
+const assert = require("node:assert/strict");
+const D = require("./test-game")();
+const G = D.G;
+G.nodeType = "fight";
+G.enemy.hp = G.enemy.maxHp = 500;
+G.energy = 100;
+const play = id => {
+  const card = D.makeCard(id);
+  G.hand.push(card);
+  D.playCardAtIndex(G, G.hand.length - 1);
+  return card;
 };
-
-context.window.DCB = {};
-context.DCB = context.window.DCB;
-vm.createContext(context);
-
-["js/cards.js", "js/game.js"].forEach((file) => {
-  vm.runInContext(fs.readFileSync(file, "utf8"), context, { filename: file });
-});
-
-const DCB = context.DCB;
-const G = {
-  artifactTurnState: {},
-  currentPlayingCard: { type: "Attack" },
-  artifacts: [],
-  enemy: { name: "Dummy", hp: 10, maxHp: 10, block: 0 },
-  hero: { strength: 0, block: 0 },
-  over: false
-};
-
-DCB.log = () => {};
-DCB.endBattle = () => {};
-DCB.hasArtifact = () => false;
-DCB.clamp = (value, min, max) => Math.max(min, Math.min(max, value));
-
-DCB.CARD_LIBRARY.flurry.play(G);
-
-if (G.enemy.hp !== 10) {
-  throw new Error("Flurry should deal 0 damage when no cards have been played this turn.");
-}
-
+play("flurry");
+assert.equal(G.enemy.hp, 500);
 G.artifactTurnState.cardsPlayedThisTurn = 3;
-DCB.CARD_LIBRARY.flurry.play(G);
+play("flurry");
+assert.equal(G.enemy.hp, 494);
+G.discard = [];
+G.deck = [D.makeCard("strike")];
+const energy = G.energy;
+play("quickStrikePlus");
+play("lightningBlade");
+assert.equal(G.energy, energy + 1);
+assert.equal(G.hand.length, 0);
 
-if (G.enemy.hp !== 4) {
-  throw new Error("Flurry should deal 2 damage per card already played this turn.");
+play("powerStrike");
+assert.equal(G.enemy.hp, 476);
+play("cleave");
+assert.equal(G.enemy.hp, 464);
+play("poisonDart");
+assert.equal(G.enemy.poison, 2);
+play("poisonBlade");
+assert.equal(G.enemy.poison, 6);
+G.enemy.poison = 0;
+play("venomFang");
+assert.equal(G.enemy.poison, 4);
+play("venomFang");
+assert.equal(G.enemy.poison, 10);
+play("envenom");
+play("cleave");
+assert.equal(G.enemy.poison, 11);
+play("forceField");
+play("forceField");
+play("defend");
+assert.equal(G.hero.block, 15);
+G.hero.poison = 10;
+play("antidote");
+play("cure");
+assert.equal(G.hero.poison, 2);
+play("purify");
+assert.equal(G.hero.poison, 0);
+play("antidote");
+assert.equal(G.hero.block, 25);
+assert.equal(G.hand.length, 0);
+D.startHeroTurn(G);
+assert.equal(G.hero.block, 25);
+for (const [id, retained] of [["barricade", 5], ["barricadePlus", 10], ["forceField", 20]]) {
+  G.hero.block = 20;
+  G.energy = 3;
+  play(id);
+  assert.equal(G.energy, 2);
+  assert.equal(G.hero.block, id === "barricade" ? 23 : 25);
+  G.hero.block = 20;
+  D.startHeroTurn(G);
+  assert.equal(G.hero.block, retained);
+  D.startHeroTurn(G);
+  assert.equal(G.hero.block, 0);
 }
-
-console.log("Combat card test passed.");
+G.energy = 10;
+G.hero.hp = 1;
+const heals = ["heal", "heal", "healingPotion", "elixirOfLife"].map(play);
+assert.equal(G.hero.hp, 45);
+assert.ok(heals.every(c => c.unplayable));
+assert.ok(heals.every(c => c.level === undefined && !c.next));
+D.resetCombatStateAfterBattle(G);
+assert.equal(heals[3].level, 2);
+assert.equal(heals.map(c => c.id).join(), "heal,heal,healingPotion,elixirOfLife");
+assert.equal(G.hero.strength, 0);
+G.deck = D.makeStarterDeck();
+G.over = false;
+G.energy = 3;
+play("secondWind");
+assert.equal(G.hand.length, 5);
+G.hero.block = 7;
+const fortify = play("fortify");
+assert.equal(G.hero.block, 14);
+assert.equal(fortify.unplayable, true);
+G.enemy.poison = 3;
+const master = play("poisonMaster");
+assert.equal(G.enemy.poison, 6);
+assert.equal(master.id, "ownMedicine");
+assert.ok(master.mustPlayBeforeEndTurn);
+D.endBattle = () => { G.over = true; };
+G.enemy.hp = 1;
+play("powerStrike");
+assert.equal(G.hero.strength, 0);
+// Each damaging boss intent should show the actual hit, including Strength.
+for (const roll of [0, 0.7, 0.95]) {
+  const math = Object.create(Math);
+  math.random = () => roll;
+  const battle = require("./test-game")({}, { Math: math });
+  const state = battle.G;
+  state.floor = battle.MAP_TEMPLATE.length;
+  state.enemy = battle.makeEnemyForNode("boss", state.floor - 1);
+  const intent = battle.rollEnemyIntent(state);
+  const hp = state.hero.hp;
+  intent.do();
+  assert.equal(Number(intent.label.match(/\d+/)[0]), hp - state.hero.hp, intent.label);
+}
+console.log("Combat effects passed.");

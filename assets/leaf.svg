@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 100">
+<defs><pattern id="hatch" width="4" height="6" patternUnits="userSpaceOnUse"><path stroke="#101d28" stroke-width="1.7" d="M0 6 4 0"/></pattern></defs>
+<path fill="#15494a" d="M0 0H240V100H0Z"/>
+<circle fill="#29867a" cx="121" cy="48" r="65"/>
+<circle fill="#9dd6a3" cx="121" cy="48" r="41"/>
+<path fill="#29867a" d="M0 46 89 26 56 40 91 41 0 68ZM240 66 155 72 180 59 150 61 240 27Z"/>
+<path fill="url(#hatch)" d="M0 9 101 0 43 14 77 16 0 42ZM240 47 240 98 135 100 192 86 160 87Z"/>
+<path fill="#fff0bd" d="M49 18l2 7 6 2-6 1-2 8-2-8-6-1 6-2ZM188 61l2 9 8 2-8 2-2 9-2-9-8-2 8-2ZM206 30l2 4 4 1-4 1-2 5-1-5-4-1 4-1ZM67 72l2 5 4 1-4 1-2 6-1-6-4-1 4-1Z"/>
+<path fill="#102231" d="M76 98 101 68Q87 55 87 22Q104 22 116 40Q129 16 165 9Q165 39 139 55Q154 49 172 55Q147 90 110 75L88 100Z"/>
+<path fill="#9dd6a3" d="M122 48Q126 25 158 15L121 57 143 45 118 65Z"/>
+<path fill="#fff1c9" d="M119 66 158 15 131 39Z"/>
+<path fill="#29867a" d="M111 63 95 34 106 65Q95 62 92 28Q116 38 111 63ZM114 72 157 59 133 72Q154 72 164 57Q140 52 114 72Z"/>
+
+</svg>
