@@ -65,13 +65,11 @@ DCB.SPECIAL_CARDS = [];
     if (G.hero.poison) G.hero.poison = Math.max(0, G.hero.poison - amount);
     else guard(amount)(G);
   };
+  const improvedCure = "Remove up to 5 Poison. If clean, gain 5 Block instead.";
   path(
     skill("antidote", "Antidote", 1, "Remove up to 3 Poison. If clean, gain 3 Block instead.", cure(3)),
-    skill("cure", "Cure", 0, "Remove up to 5 Poison. If clean, gain 5 Block instead.", cure(5)),
-    skill("purify", "Purify", 0, "Remove all Poison. Gain 7 Block.", G => {
-      G.hero.poison = 0;
-      guard(7)(G);
-    })
+    skill("cure", "Cure", 1, improvedCure, cure(5)),
+    skill("purify", "Purify", 0, improvedCure, cure(5))
   );
   const heal = amount => G => DCB.healTarget(G, "hero", amount);
   path(
@@ -104,9 +102,8 @@ DCB.SPECIAL_CARDS = [];
   special(once(skill("poisonMaster", "Poison Master", 0, "Double enemy Poison. Becomes Own Medicine this battle.", G => {
     if (G.enemy.poison) DCB.applyPoison(G, "enemy", G.enemy.poison);
   }), "ownMedicine"));
-  special(once(skill("adrenaline", "Adrenaline", 0, "Gain 1 energy.", G => G.energy++)));
-  special(attack("fireball", "Fireball", 2, "Deal 12 damage. Gain 1 energy next turn.", G => {
-    hit(12)(G);
+  special(attack("fireball", "Fireball", 2, "Deal 15 damage. Gain 1 energy next turn.", G => {
+    hit(15)(G);
     if (!G.over) G.hero.nextTurnEnergy++;
   }));
   special(attack("cleave", "Cleave", 1, "Deal 5 damage twice.", G => {

@@ -94,14 +94,15 @@ DCB.applyPoison = function (G, who, amount) {
   DCB.log(G, `${who === "hero" ? "You" : G.enemy.name} gain${poisonAmount === 1 ? "s" : ""} ${poisonAmount} Poison.`);
 };
 
-DCB.gainBlock = function (G, who, amount) {
+DCB.gainBlock = function (G, who, amount, { fromCard = true } = {}) {
   const target = who === "hero" ? G.hero : G.enemy;
+  const card = fromCard ? G.currentPlayingCard : null;
   let blockAmount = amount;
 
-  if (who === "hero" && G.currentPlayingCard) {
+  if (who === "hero" && card) {
     blockAmount += G.artifactCombatState.blockBonus;
     if (G.equipment.includes("leatherBracers")) blockAmount++;
-    if (G.currentPlayingCard.level === 2 && DCB.hasArtifact(G, "ancestralKnowledge")) blockAmount += 2;
+    if (card.level === 2 && DCB.hasArtifact(G, "ancestralKnowledge")) blockAmount += 2;
   }
 
   target.block = DCB.clamp(target.block + blockAmount, 0, 999);
@@ -110,8 +111,7 @@ DCB.gainBlock = function (G, who, amount) {
   if (who === "hero" && G.turn === "hero") {
     if (
       DCB.hasArtifact(G, "stoneSigil") &&
-      G.currentPlayingCard &&
-      G.currentPlayingCard.type === "Skill" &&
+      card?.type === "Skill" &&
       blockAmount >= 6 &&
       !G.over
     ) {
@@ -161,8 +161,8 @@ DCB.healTarget = function (G, who, amount) {
     DCB.isCombatNode(G.nodeType) &&
     !G.over
   ) {
-    DCB.log(G, "Blood Ruby lashes out for 3 damage.", true);
-    DCB.dealDamage(G, "enemy", 3, { ignoreStrength: true });
+    DCB.log(G, "Blood Ruby grants 5 Block.", true);
+    DCB.gainBlock(G, "hero", 5, { fromCard: false });
   }
 };
 
@@ -566,22 +566,19 @@ DCB.enemyTurn = function (G) {
   }
 };
 
+function hasQuietBellDiscount(G, card) {
+  return card.type === "Skill" && card.cost > 0 &&
+    !G.artifactCombatState.quietBellUsed && DCB.hasArtifact(G, "quietBell");
+}
+
 DCB.playCardAtIndex = function (G, idx) {
   if (G.over || G.pendingDiscard || G.turn !== "hero" || !DCB.isCombatNode(G.nodeType)) return;
 
   const card = G.hand[idx];
   if (!card || card.unplayable) return;
 
-  let cardCost = card.cost;
-  const quietBellDiscount =
-    card.type === "Skill" &&
-    DCB.hasArtifact(G, "quietBell") &&
-    !G.artifactTurnState.quietBellUsed &&
-    cardCost > 0;
-
-  if (quietBellDiscount) {
-    cardCost -= 1;
-  }
+  const quietBellDiscount = hasQuietBellDiscount(G, card);
+  const cardCost = quietBellDiscount ? card.cost - 1 : card.cost;
 
   if (cardCost > G.energy) {
     DCB.log(G, `Not enough energy to play ${card.name}.`, true);
@@ -595,7 +592,7 @@ DCB.playCardAtIndex = function (G, idx) {
 
   DCB.log(G, `You play ${card.name}.`);
   if (quietBellDiscount) {
-    G.artifactTurnState.quietBellUsed = true;
+    G.artifactCombatState.quietBellUsed = true;
     DCB.log(G, "Quiet Bell reduces its cost by 1.", true);
   }
 
@@ -704,7 +701,7 @@ const cardFamilies = {
   bolt: ["quickStrike", "quickStrikePlus", "lightningBlade", "flurry", "fireball"],
   venom: ["poisonDart", "poisonBlade", "venomFang", "poisonMaster", "envenom"],
   leaf: ["antidote", "cure", "purify", "secondWind"],
-  potion: ["heal", "healingPotion", "elixirOfLife", "adrenaline", "ownMedicine"],
+  potion: ["heal", "healingPotion", "elixirOfLife", "ownMedicine"],
   wall: ["barricade", "barricadePlus", "forceField", "fortify"],
   scroll: ["tactician", "exhausted"]
 };
@@ -796,13 +793,7 @@ DCB.renderAll = function () {
   handEl.innerHTML = "";
 
   DCB.G.hand.forEach((card, idx) => {
-    const cardCost =
-      card.type === "Skill" &&
-      DCB.hasArtifact(DCB.G, "quietBell") &&
-      !DCB.G.artifactTurnState.quietBellUsed &&
-      card.cost > 0
-        ? card.cost - 1
-        : card.cost;
+    const cardCost = hasQuietBellDiscount(G, card) ? card.cost - 1 : card.cost;
     const canPlay = inCombat && !card.unplayable && !DCB.G.over && !DCB.G.pendingDiscard &&
       DCB.G.turn === "hero" && cardCost <= DCB.G.energy;
     const tagClass = card.type.toLowerCase();

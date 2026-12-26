@@ -132,7 +132,6 @@ const upgradeBenefits = {
   poisonDart: "Poison 2 → 4",
   poisonBlade: "Against poisoned enemies, Poison 4 → 6",
   antidote: "Poison removal or Block 3 → 5",
-  cure: "Remove all Poison and always gain 7 Block",
   heal: "Healing 8 → 12 HP",
   healingPotion: "Healing 12 → 16 HP",
   barricade: "Block 3 → 5 · Retention limit 5 → 10",
@@ -175,8 +174,10 @@ DCB.showUpgradeCardModal = function (done, remaining = 1, source = "Campfire", b
     for (const row of list.children) row.setAttribute("aria-pressed", String(row === button));
     const next = DCB.CARD_LIBRARY[card.next];
     comparison.replaceChildren(face(card, "Before"), face(next, "After"));
-    changes.textContent = (card.cost === next.cost ? "" : `Energy ${card.cost} → ${next.cost} · `) +
-      upgradeBenefits[card.id];
+    changes.textContent = [
+      card.cost !== next.cost && `Energy ${card.cost} → ${next.cost}`,
+      upgradeBenefits[card.id]
+    ].filter(Boolean).join(" · ");
   }
   for (const copies of [...groups.values()].sort((a, b) => a[0].name.localeCompare(b[0].name))) {
     const card = copies[0];

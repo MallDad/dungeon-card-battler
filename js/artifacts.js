@@ -36,7 +36,7 @@ DCB.ARTIFACT_LIBRARY = {
     desc: "Fully upgraded cards deal +2 damage or grant +2 Block."
   },
   scholarsQuill: {
-    id: "scholarsQuill", name: "Scholar’s Quill", tier: "common",
+    id: "scholarsQuill", name: "Scholar’s Quill", tier: "uncommon",
     desc: "Draw 1 on the first fully upgraded card you play each turn."
   },
   blacksmithsApron: {
@@ -44,7 +44,7 @@ DCB.ARTIFACT_LIBRARY = {
     desc: "Heal 5 HP whenever you upgrade a card."
   },
   unrefinedPower: {
-    id: "unrefinedPower", name: "Unrefined Power", tier: "common",
+    id: "unrefinedPower", name: "Unrefined Power", tier: "uncommon",
     desc: "Unupgraded starter Attacks deal +3 damage."
   },
   trainingManual: {
@@ -63,12 +63,12 @@ DCB.ARTIFACT_LIBRARY = {
     id: "bloodRuby",
     name: "Blood Ruby",
     tier: "common",
-    desc: "Whenever you restore HP in combat, deal 3 damage with no Strength bonus.",
+    desc: "Whenever you restore HP in combat, gain 5 Block.",
   },
   luckyThread: {
     id: "luckyThread",
     name: "Lucky Thread",
-    tier: "uncommon",
+    tier: "common",
     desc: "Draw 2 extra cards on the first turn of each combat.",
   },
   batteryStone: {
@@ -80,8 +80,8 @@ DCB.ARTIFACT_LIBRARY = {
   quietBell: {
     id: "quietBell",
     name: "Quiet Bell",
-    tier: "uncommon",
-    desc: "The first Skill you play each turn costs 1 less.",
+    tier: "common",
+    desc: "Once per combat, the first Skill you play with a nonzero cost costs 1 less.",
   },
   spikedPlating: {
     id: "spikedPlating",
@@ -92,7 +92,7 @@ DCB.ARTIFACT_LIBRARY = {
   stoneSigil: {
     id: "stoneSigil",
     name: "Stone Sigil",
-    tier: "uncommon",
+    tier: "common",
     desc: "Whenever one card gives you 6 or more Block, deal 1 damage with no Strength bonus.",
   },
   countingBeads: {
@@ -145,6 +145,7 @@ DCB.resetArtifactCombatState = function (G) {
     blockBonus: 0,
     firstHeroTurn: true,
     trainingManualUsed: false,
+    quietBellUsed: false,
     retainBlockNextTurn: 0,
   };
 };
@@ -156,6 +157,5 @@ DCB.resetArtifactTurnState = function (G) {
     cardsPlayedThisTurn: 0,
     mirrorShieldTriggered: false,
     spikedPlatingTriggered: false,
-    quietBellUsed: false,
   };
 };

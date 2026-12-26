@@ -38,6 +38,7 @@ for (const card of Object.values(D.CARD_LIBRARY).filter(c => c.next)) {
   const change = body.all().find(n => n.id === "upgradeChanges").textContent;
   assert.ok(change && !change.includes("undefined"), card.id);
   if (card.cost !== D.CARD_LIBRARY[card.next].cost) assert.match(change, /Energy 1 → 0/);
+  if (card.id === "cure") assert.equal(change, "Energy 1 → 0");
   click("Skip");
   assert.equal(G.deck[0].id, card.id);
 }
@@ -152,7 +153,10 @@ node.completed = false;
 D.artifactRewardChoices = () => [D.ARTIFACT_LIBRARY.twinSouls];
 G.hero.hp = 10;
 G.enemy.hp = 1;
+G.enemy.block = 0;
 D.addArtifact(G, "bloodRuby");
+D.addArtifact(G, "spikedPlating");
+G.artifactTurnState.heroBlockGained = 5;
 G.hand = G.deck.splice(0);
 D.playCardAtIndex(G, 0);
 assert.equal(G.over, true);
