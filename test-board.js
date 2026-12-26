@@ -47,23 +47,18 @@ assert.equal(elements.get("blockForecast").textContent, "Hit blocked · Poison s
 G.enemyIntent = { label: "Guard (+6 Block)" };
 D.renderAll();
 assert.equal(elements.get("blockForecast").textContent, "");
-const families = {
-  strike: "sword", defend: "shield", quickStrike: "bolt", poisonDart: "venom",
-  antidote: "leaf", heal: "potion", barricade: "wall", tactician: "scroll"
-};
-for (const [base, family] of Object.entries(families)) {
-  for (let id = base; id; id = D.CARD_LIBRARY[id].next) {
-    const index = G.hand.findIndex(card => card.id === id);
-    assert.equal(elements.get("hand").children[index].children[1].src, "assets/" + family + ".svg");
-  }
-}
+const illustrations = new Set();
 for (const [i, card] of elements.get("hand").children.entries()) {
   const art = card.children[1];
   assert.equal(art.tag, "img");
   assert.equal(art.alt, "");
-  assert.match(art.src, /^assets\/(sword|shield|bolt|venom|leaf|potion|wall|scroll)\.svg$/);
+  assert.match(art.src, /^assets\/[a-zA-Z]+\.svg$/);
+  const drawing = fs.readFileSync(art.src, "utf8").trim();
+  assert.ok(!illustrations.has(drawing), `${G.hand[i].name} needs distinct art`);
+  illustrations.add(drawing);
   assert.equal(card.disabled, !!G.hand[i].unplayable);
 }
+assert.equal(illustrations.size, Object.keys(D.CARD_LIBRARY).length);
 G.hand = [D.makeCard("powerStrike")];
 D.renderAll();
 elements.get("hand").children[0].click();

@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 100">
+<defs><pattern id="hatch" width="4" height="6" patternUnits="userSpaceOnUse"><path stroke="#101d28" stroke-width="1.7" d="M0 6 4 0"/></pattern></defs>
+<path fill="#193e57" d="M0 0H240V100H0Z"/>
+<circle fill="#367b94" cx="121" cy="48" r="65"/>
+<circle fill="#91ccca" cx="121" cy="48" r="41"/>
+<path fill="#367b94" d="M0 46 89 26 56 40 91 41 0 68ZM240 66 155 72 180 59 150 61 240 27Z"/>
+<path fill="url(#hatch)" d="M0 9 101 0 43 14 77 16 0 42ZM240 47 240 98 135 100 192 86 160 87Z"/>
+<path fill="#fff0bd" d="M49 18l2 7 6 2-6 1-2 8-2-8-6-1 6-2ZM188 61l2 9 8 2-8 2-2 9-2-9-8-2 8-2ZM206 30l2 4 4 1-4 1-2 5-1-5-4-1 4-1ZM67 72l2 5 4 1-4 1-2 6-1-6-4-1 4-1Z"/>
+<path fill="#fff1c9" d="M20 50 107 26 99 42ZM38 70 104 48 99 62ZM72 88 114 65 119 74Z"/>
+<path fill="#ffbb55" d="M147 44 167 6 168 32 198 14 183 39 225 44 186 55 210 77 176 63 182 94 150 64Z"/>
+<path fill="#fff1c9" d="M162 45 188 26 178 43 207 45 177 52 194 65 163 55Z"/>
+<path fill="#102231" d="M75 31Q84 6 125 7L142 11 122 92 100 94Q65 82 75 31Z"/>
+<path fill="#367b94" d="M80 35 101 19 89 41 79 47ZM79 53 91 48 96 72 85 76Z"/>
+<g transform="rotate(-18 125 50)">
+<ellipse fill="#102231" cx="125" cy="50" rx="35" ry="47"/>
+<ellipse fill="#ffbb55" cx="125" cy="50" rx="30" ry="41"/>
+<ellipse fill="#102231" cx="125" cy="50" rx="24" ry="36"/>
+<ellipse fill="#367b94" cx="125" cy="50" rx="19" ry="31"/>
+<path fill="#91ccca" d="M108 45Q109 22 126 20L138 29 106 57Z"/>
+<path fill="url(#hatch)" d="M111 70 140 47 137 68 125 81Z"/>
+</g>
+<path fill="#102231" d="M115 53 122 36 138 30 181 44 142 68 127 66Z"/>
+<path fill="#ffbb55" d="M120 52 126 40 137 36 168 45 141 62 130 61Z"/>
+<path fill="#fff1c9" d="M120 52 126 40 137 36 168 45 136 46Z"/>
+<path fill="#ca5039" d="M136 53 168 45 141 62Z"/>
+<path fill="#fff1c9" d="M103 7 106 19 118 21 106 24 103 36 100 24 88 21 100 19Z"/>
+</svg>

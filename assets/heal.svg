@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 100">
+<defs><pattern id="hatch" width="4" height="6" patternUnits="userSpaceOnUse"><path stroke="#101d28" stroke-width="1.7" d="M0 6 4 0"/></pattern></defs>
+<path fill="#722d32" d="M0 0H240V100H0Z"/>
+<circle fill="#ca5039" cx="121" cy="48" r="65"/>
+<circle fill="#ffaf56" cx="121" cy="48" r="41"/>
+<path fill="#ca5039" d="M0 46 89 26 56 40 91 41 0 68ZM240 66 155 72 180 59 150 61 240 27Z"/>
+<path fill="url(#hatch)" d="M0 9 101 0 43 14 77 16 0 42ZM240 47 240 98 135 100 192 86 160 87Z"/>
+<path fill="#fff0bd" d="M49 18l2 7 6 2-6 1-2 8-2-8-6-1 6-2ZM188 61l2 9 8 2-8 2-2 9-2-9-8-2 8-2ZM206 30l2 4 4 1-4 1-2 5-1-5-4-1 4-1ZM67 72l2 5 4 1-4 1-2 6-1-6-4-1 4-1Z"/>
+<g transform="rotate(36 120 50)">
+<rect x="51" y="32" width="138" height="36" rx="14" fill="#102231"/>
+<rect x="56" y="37" width="128" height="26" rx="9" fill="#ffbb55"/>
+<path fill="#fff1c9" d="M62 38H89L58 46ZM150 38H174L150 42Z"/>
+<path fill="url(#hatch)" d="M66 53H96V63H66ZM148 53H178V63H148Z"/>
+<path fill="#102231" d="M68 44H73V49H68ZM80 44H85V49H80ZM155 44H160V49H155ZM167 44H172V49H167Z"/>
+</g>
+<g transform="rotate(-36 120 50)">
+<rect x="51" y="32" width="138" height="36" rx="14" fill="#102231"/>
+<rect x="56" y="37" width="128" height="26" rx="9" fill="#fff1c9"/>
+<path fill="#ffbb55" d="M58 55 93 47V63H64ZM145 57 184 48V55L177 63H145Z"/>
+<path fill="#102231" d="M65 43H70V48H65ZM77 43H82V48H77ZM71 53H76V58H71ZM83 53H88V58H83ZM152 43H157V48H152ZM164 43H169V48H164ZM158 53H163V58H158ZM170 53H175V58H170Z"/>
+<path fill="#102231" d="M95 29H145V71H95Z"/>
+<path fill="#fff1c9" d="M100 34H140V66H100Z"/>
+<path fill="#ca5039" d="M115 37H125V45H134V55H125V63H115V55H106V45H115Z"/>
+</g>
+<path fill="#fff1c9" d="M119 2 122 13 133 16 122 19 119 31 116 19 105 16 116 13Z"/>
+</svg>

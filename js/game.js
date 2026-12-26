@@ -695,26 +695,21 @@ DCB.endBattle = function (G, result) {
   DCB.renderAll();
 };
 
-const cardFamilies = {
-  sword: ["strike", "strikePlus", "powerStrike", "cleave"],
-  shield: ["defend", "defendPlus", "ironWall", "shieldBash"],
-  bolt: ["quickStrike", "quickStrikePlus", "lightningBlade", "flurry", "fireball"],
-  venom: ["poisonDart", "poisonBlade", "venomFang", "poisonMaster", "envenom"],
-  leaf: ["antidote", "cure", "purify", "secondWind"],
-  potion: ["heal", "healingPotion", "elixirOfLife", "ownMedicine"],
-  wall: ["barricade", "barricadePlus", "forceField", "fortify"],
-  scroll: ["tactician", "exhausted"]
+// New prints use the card ID; keep the original eight asset names.
+const originalPrints = {
+  strike: "sword", defend: "shield", quickStrike: "bolt", poisonDart: "venom",
+  antidote: "leaf", healingPotion: "potion", barricade: "wall", tactician: "scroll"
 };
 
 DCB.drawCardFace = function (node, card, cost = card.cost) {
   const { el } = DCB;
-  const family = Object.keys(cardFamilies).find(key => cardFamilies[key].includes(card.id));
+  const print = originalPrints[card.id] || card.id;
   const level = ["Level 1", "Level 2", "Final"][card.level] || "Special";
   node.appendChild(el("span", { class: "top" }, [
     el("span", { class: "cost", text: String(cost), "aria-label": cost + " energy" }),
     el("span", { class: "cname", text: card.name })
   ]));
-  node.appendChild(el("img", { class: "cardArt", src: "assets/" + family + ".svg", alt: "" }));
+  node.appendChild(el("img", { class: "cardArt", src: "assets/" + print + ".svg", alt: "" }));
   node.appendChild(el("span", { class: "desc", text: card.desc }));
   node.appendChild(el("span", { class: "ctype", text: card.type + " · " + level }));
 };

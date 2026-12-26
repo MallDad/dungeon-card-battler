@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 100">
+<defs><pattern id="hatch" width="4" height="6" patternUnits="userSpaceOnUse"><path stroke="#101d28" stroke-width="1.7" d="M0 6 4 0"/></pattern></defs>
+<path fill="#722d32" d="M0 0H240V100H0Z"/>
+<circle fill="#ca5039" cx="121" cy="48" r="65"/>
+<circle fill="#ffaf56" cx="121" cy="48" r="41"/>
+<path fill="#ca5039" d="M0 46 89 26 56 40 91 41 0 68ZM240 66 155 72 180 59 150 61 240 27Z"/>
+<path fill="url(#hatch)" d="M0 9 101 0 43 14 77 16 0 42ZM240 47 240 98 135 100 192 86 160 87Z"/>
+<path fill="#fff0bd" d="M49 18l2 7 6 2-6 1-2 8-2-8-6-1 6-2ZM188 61l2 9 8 2-8 2-2 9-2-9-8-2 8-2ZM206 30l2 4 4 1-4 1-2 5-1-5-4-1 4-1ZM67 72l2 5 4 1-4 1-2 6-1-6-4-1 4-1Z"/>
+<path fill="#ffbb55" d="M34 87 115 22 87 53ZM138 67 208 17 174 53Z"/>
+<path fill="#102231" d="M42 91 80 66 59 49 62 32 96 49 150 13 202 4 174 40 113 72 115 94 98 89 92 79 59 101H46Z"/>
+<path fill="#fff1c9" d="M96 55 152 18 190 10 164 24 101 65Z"/>
+<path fill="#ca5039" d="M105 65 190 10 170 36 110 68Z"/>
+<path fill="#ffbb55" d="M112 65 176 21 149 44Z"/>
+<path fill="url(#hatch)" d="M126 56 169 34 148 47Z"/>
+<path fill="#ffbb55" d="M66 40 91 54 83 58 96 61 110 84 100 80 91 69 66 47ZM53 90 83 71 88 76 60 96Z"/>
+<path fill="#102231" d="M74 74 82 87 79 82 69 79ZM60 84 69 94 68 88Z"/>
+<path fill="#102231" d="M81 60 96 50 111 63 99 79 85 73Z"/>
+<path fill="#ffbb55" d="M86 61 96 55 106 64 98 74 89 70Z"/>
+<path fill="#ca5039" d="M91 63 96 59 102 64 97 70Z"/>
+<path fill="#fff1c9" d="M87 61 96 55 94 60ZM149 5 152 18 165 21 152 24 149 38 146 24 133 21 146 18Z"/>
+</svg>
