@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <title>Knight of the pass</title>
+  <path fill="#091824" d="M0 19C4 13 1 2 11 1Q17 0 21 6L28 12 27 15 32 18 26 31 16 29 6 24 5 15 9 10Q6 11 0 19Z"/>
+  <path fill="#21b3a4" d="M2 14Q5 0 13 3L12 2Q16 3 18 7L14 8Q9 4 2 14Z"/>
+  <path fill="#f7b956" d="M13 9 15 5 20 5 23 9Z"/>
+  <path fill="#5f9092" d="M7 16Q10 8 21 10L16 16Z"/>
+  <path fill="#b2d5be" d="M9 14Q13 9 20 10L13 14Z"/>
+  <path fill="#244858" d="M7 18 15 17 14 26 8 23Z"/>
+  <path fill="#f7b956" d="M7 16 15 15 22 10 25 13 22 13 17 17Z"/>
+  <path fill="#fff0c7" d="M17 17 22 10 26 13 22 14 20 17Z"/>
+  <path fill="#5f9092" d="M15 20 24 16 30 18 25 29 16 26Z"/>
+  <path fill="#b2d5be" d="M24 16 30 18 25 29 21 26Z"/>
+  <path fill="#fff0c7" d="M15 20 24 16 30 18 28 20 24 19 15 22Z"/>
+  <path fill="#091824" d="M18 22 20 21 19 26 18 25ZM22 20 24 20 22 27 21 26ZM26 21 28 21 25 27 24 27Z"/>
+</svg>
