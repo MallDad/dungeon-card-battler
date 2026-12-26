@@ -7,7 +7,7 @@ assert.deepEqual(ids.sort(), "strike strike strike strike defend defend defend d
 assert.ok(D.SPECIAL_CARDS.includes("tactician"));
 assert.ok(!D.SPECIAL_CARDS.includes("adrenaline"), "Adrenaline is no longer sold");
 assert.equal(D.CARD_LIBRARY.adrenaline, undefined);
-assert.equal(D.CARD_LIBRARY.tactician.cost, 1);
+assert.equal(D.CARD_LIBRARY.tactician.cost, 0);
 assert.equal(D.getUpgradedCardId("tactician"), null);
 for (const [base, middle, final, costs] of [
   ["strike", "strikePlus", "powerStrike", "111"],

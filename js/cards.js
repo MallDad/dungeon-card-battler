@@ -57,7 +57,7 @@ DCB.SPECIAL_CARDS = [];
   };
   path(
     attack("poisonDart", "Poison Dart", 1, "Deal 4 damage. Apply 2 Poison.", poisonHit(2)),
-    attack("poisonBlade", "Poison Blade", 1, "Deal 4 damage. Apply 4 Poison.", poisonHit(4)),
+    attack("poisonBlade", "Poison Blade", 1, "Deal 4 damage. Apply 3 Poison.", poisonHit(3)),
     attack("venomFang", "Venom Fang", 1, "Deal 4 damage. Apply 4 Poison, or 6 if already poisoned.",
       G => poisonHit(G.enemy.poison ? 6 : 4)(G))
   );
@@ -91,9 +91,9 @@ DCB.SPECIAL_CARDS = [];
     skill("barricadePlus", "Barricade+", 1, "Gain 5 Block. Retain up to 10 unused Block next turn.", retain(5, 10)),
     skill("forceField", "Force Field", 1, "Gain 5 Block. Retain all unused Block next turn.", retain(5, Infinity))
   );
-  special(draw(skill("tactician", "Tactician", 1, "Draw 2, then discard 1.", G => {
+  special(draw(skill("tactician", "Tactician", 0, "Draw 2, then discard 2.", G => {
     DCB.drawCards(G, 2);
-    G.pendingDiscard = Math.min(1, G.hand.length);
+    G.pendingDiscard = Math.min(2, G.hand.length);
   })));
 
   special(attack("shieldBash", "Shield Bash", 1, "Deal damage equal to your Block.", G => hit(G.hero.block)(G)));

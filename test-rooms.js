@@ -39,6 +39,8 @@ for (const card of Object.values(D.CARD_LIBRARY).filter(c => c.next)) {
   assert.ok(change && !change.includes("undefined"), card.id);
   if (card.cost !== D.CARD_LIBRARY[card.next].cost) assert.match(change, /Energy 1 → 0/);
   if (card.id === "cure") assert.equal(change, "Energy 1 → 0");
+  if (card.id === "poisonDart") assert.equal(change, "Poison 2 → 3");
+  if (card.id === "poisonBlade") assert.equal(change, "Poison 3 → 4, or 6 against poisoned enemies");
   click("Skip");
   assert.equal(G.deck[0].id, card.id);
 }
@@ -182,19 +184,35 @@ assert.ok(node.completed);
 
 G.nodeType = "fight";
 G.over = false;
-G.deck = [D.makeCard("strike"), D.makeCard("defend")];
-G.hand = [D.makeCard("tactician")];
-G.energy = 1;
+G.deck = ["heal", "strike", "defend"].map(D.makeCard);
+G.hand = ["tactician", "quickStrike"].map(D.makeCard);
+G.energy = 0;
 D.playCardAtIndex(G, 0);
 assert.equal(G.energy, 0);
+assert.equal(G.deck.length, 1);
+assert.equal(G.pendingDiscard, 2);
+D.endHeroTurn(G);
+D.playCardAtIndex(G, 0);
+assert.equal(G.hand.length, 3);
+click("Strike");
 assert.equal(G.pendingDiscard, 1);
 D.endHeroTurn(G);
 D.playCardAtIndex(G, 0);
 assert.equal(G.hand.length, 2);
-click("Strike");
+click("Defend");
 assert.equal(G.pendingDiscard, 0);
 assert.equal(G.hand.length, 1);
-assert.equal(G.hand[0].id, "defend");
+assert.equal(G.hand[0].id, "quickStrike");
+assert.equal(body.all().find(n => n.id === "overlay"), undefined);
+
+G.deck = [D.makeCard("defend")];
+G.discard = [];
+G.hand = [D.makeCard("tactician")];
+D.playCardAtIndex(G, 0);
+assert.equal(G.pendingDiscard, 1, "Only ask for as many discards as there are cards");
+click("Defend");
+assert.equal(G.pendingDiscard, 0);
+assert.equal(G.hand.length, 0);
 
 G.nodeType = "boss";
 G.floor = 12;
