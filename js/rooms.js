@@ -126,7 +126,7 @@ const upgradeBenefits = {
   strike: "Damage 6 → 8",
   strikePlus: "Gain 1 Strength for the rest of combat",
   defend: "Block 5 → 7",
-  defendPlus: "Block 7 → 10",
+  defendPlus: "Block 7 → 9",
   quickStrike: "Damage 3 → 5",
   quickStrikePlus: "Gain 1 energy",
   poisonDart: "Poison 2 → 3",

@@ -10,6 +10,21 @@ const play = id => {
   D.playCardAtIndex(G, G.hand.length - 1);
   return card;
 };
+{
+  const math = Object.create(Math);
+  math.random = () => 0.99;
+  const game = require("./test-game")({}, { Math: math });
+  const state = game.G;
+  state.floor = 1;
+  const jab = game.rollEnemyIntent(state);
+  assert.equal(jab.type, "poison");
+  state.hero.block = jab.damage;
+  jab.do();
+  assert.equal(state.hero.poison, 0);
+  state.hero.block = jab.damage - 1;
+  jab.do();
+  assert.equal(state.hero.poison, 2);
+}
 play("flurry");
 assert.equal(G.enemy.hp, 500);
 G.artifactTurnState.cardsPlayedThisTurn = 3;
@@ -42,6 +57,12 @@ assert.equal(G.enemy.poison, 10);
 play("envenom");
 play("cleave");
 assert.equal(G.enemy.poison, 11);
+G.enemy.block = 4 + G.hero.strength;
+play("poisonBlade");
+assert.equal(G.enemy.poison, 11, "Block prevents both Blade and Envenom Poison");
+G.enemy.block = 3 + G.hero.strength;
+play("poisonBlade");
+assert.equal(G.enemy.poison, 15, "One damage through Block triggers both effects");
 play("forceField");
 play("forceField");
 play("defend");
