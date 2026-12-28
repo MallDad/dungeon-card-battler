@@ -43,7 +43,7 @@ assert.equal(elements.get("intentEffect").textContent, "7 damage + 3 Poison");
 assert.equal(elements.get("blockForecast").textContent, "2 damage through Block");
 G.hero.block = 7;
 D.renderAll();
-assert.equal(elements.get("blockForecast").textContent, "Hit blocked · No Poison");
+assert.equal(elements.get("blockForecast").textContent, "Hit blocked · Poison still applies");
 G.enemyIntent = { label: "Guard (+6 Block)" };
 D.renderAll();
 assert.equal(elements.get("blockForecast").textContent, "");

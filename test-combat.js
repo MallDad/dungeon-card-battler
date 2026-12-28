@@ -20,10 +20,10 @@ const play = id => {
   assert.equal(jab.type, "poison");
   state.hero.block = jab.damage;
   jab.do();
-  assert.equal(state.hero.poison, 0);
+  assert.equal(state.hero.poison, 2, "Toxic Jab poisons through full Block");
   state.hero.block = jab.damage - 1;
   jab.do();
-  assert.equal(state.hero.poison, 2);
+  assert.equal(state.hero.poison, 4);
 }
 play("flurry");
 assert.equal(G.enemy.hp, 500);
@@ -59,10 +59,10 @@ play("cleave");
 assert.equal(G.enemy.poison, 11);
 G.enemy.block = 4 + G.hero.strength;
 play("poisonBlade");
-assert.equal(G.enemy.poison, 11, "Block prevents both Blade and Envenom Poison");
+assert.equal(G.enemy.poison, 15, "Blade and Envenom apply Poison through full Block");
 G.enemy.block = 3 + G.hero.strength;
 play("poisonBlade");
-assert.equal(G.enemy.poison, 15, "One damage through Block triggers both effects");
+assert.equal(G.enemy.poison, 19, "One damage through Block triggers both effects");
 play("forceField");
 play("forceField");
 play("defend");

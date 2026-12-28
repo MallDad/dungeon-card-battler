@@ -194,7 +194,7 @@ DCB.dealDamage = function (G, who, baseAmount, options = {}) {
 
   if (amount === 0) {
     DCB.log(G, "No damage dealt.", true);
-    return 0;
+    return;
   }
 
   const blocked = Math.min(target.block, amount);
@@ -216,7 +216,6 @@ DCB.dealDamage = function (G, who, baseAmount, options = {}) {
     const result = who === "enemy" ? "win" : "lose";
     DCB.endBattle(G, result);
   }
-  return remaining;
 };
 
 DCB.startOfTurnPoison = function (G, who) {
@@ -460,8 +459,8 @@ DCB.rollEnemyIntent = function (G) {
       damage: 4 + strength,
       label: `Toxic Jab (${4 + strength} + ${poisonAmt} Poison)`,
       do: () => {
-        const damage = DCB.dealDamage(G, "hero", 4);
-        if (damage > 0 && !G.over) DCB.applyPoison(G, "hero", poisonAmt);
+        DCB.dealDamage(G, "hero", 4);
+        if (!G.over) DCB.applyPoison(G, "hero", poisonAmt);
       },
       w: 3
     },
@@ -598,12 +597,11 @@ DCB.playCardAtIndex = function (G, idx) {
   }
 
   G.currentPlayingCard = card;
-  const enemyHpBefore = G.enemy.hp;
   const fullyUpgraded = card.level === 2;
   card.play(G, card);
   G.currentPlayingCard = null;
 
-  if (!G.over && card.type === "Attack" && G.enemy.hp < enemyHpBefore && G.artifactCombatState.envenom) {
+  if (!G.over && card.type === "Attack" && G.artifactCombatState.envenom) {
     DCB.applyPoison(G, "enemy", G.artifactCombatState.envenom);
   }
   if (!G.over) DCB.afterCardPlayed(G);
@@ -754,7 +752,7 @@ DCB.renderAll = function () {
   } else if (active && G.enemyIntent?.damage && G.hero.block) {
     const through = G.enemyIntent.damage - G.hero.block;
     if (through > 0) forecast = `${through} damage through Block`;
-    else forecast = G.enemyIntent.type === "poison" ? "Hit blocked · No Poison" : "Hit fully blocked";
+    else forecast = G.enemyIntent.type === "poison" ? "Hit blocked · Poison still applies" : "Hit fully blocked";
   }
   show("blockForecast", forecast);
 
@@ -780,7 +778,7 @@ DCB.renderAll = function () {
   const { envenom, blockBonus, retainBlockNextTurn } = G.artifactCombatState;
   show("combatEffects", [
     active && `Cards played this turn ${DCB.getCardsPlayedThisTurn(G)}`,
-    envenom && `Attacks that deal HP damage apply ${envenom} Poison`,
+    envenom && `Attacks apply ${envenom} Poison`,
     blockBonus && `Block cards +${blockBonus}`,
     retainBlockNextTurn && `Retain ${retainBlockNextTurn === Infinity ? "all" : "up to " + retainBlockNextTurn} unused Block next turn`,
     G.hero.nextTurnEnergy && `Next turn +${G.hero.nextTurnEnergy} energy`

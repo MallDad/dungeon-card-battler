@@ -52,13 +52,13 @@ DCB.SPECIAL_CARDS = [];
     })
   );
   const poisonHit = amount => G => {
-    const damage = hit(4)(G);
-    if (damage > 0 && !G.over) DCB.applyPoison(G, "enemy", amount);
+    hit(4)(G);
+    if (!G.over) DCB.applyPoison(G, "enemy", amount);
   };
   path(
-    attack("poisonDart", "Poison Dart", 1, "Deal 4 damage. On HP damage, apply 2 Poison.", poisonHit(2)),
-    attack("poisonBlade", "Poison Blade", 1, "Deal 4 damage. On HP damage, apply 3 Poison.", poisonHit(3)),
-    attack("venomFang", "Venom Fang", 1, "Deal 4 damage. On HP damage, apply 4 Poison, or 6 if already poisoned.",
+    attack("poisonDart", "Poison Dart", 1, "Deal 4 damage. Apply 2 Poison.", poisonHit(2)),
+    attack("poisonBlade", "Poison Blade", 1, "Deal 4 damage. Apply 3 Poison.", poisonHit(3)),
+    attack("venomFang", "Venom Fang", 1, "Deal 4 damage. Apply 4 Poison, or 6 if already poisoned.",
       G => poisonHit(G.enemy.poison ? 6 : 4)(G))
   );
   const cure = amount => G => {
@@ -113,7 +113,7 @@ DCB.SPECIAL_CARDS = [];
   special(once(skill("fortify", "Fortify", 1, "Double your Block.", G => {
     if (G.hero.block) guard(G.hero.block)(G);
   })));
-  special(once(skill("envenom", "Envenom", 1, "This combat, Attacks that deal HP damage apply 1 Poison.", G => {
+  special(once(skill("envenom", "Envenom", 1, "Each Attack applies 1 Poison this combat.", G => {
     G.artifactCombatState.envenom++;
   })));
   special(once(skill("secondWind", "Second Wind", 0, "Discard your hand and draw 5.", G => {
