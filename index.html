@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>Dungeon Card Battler</title>
   <link rel="icon" type="image/svg+xml" sizes="any" href="assets/favicon.svg?v=20261225a">
-  <link rel="stylesheet" href="style.css?v=20261223b">
+  <link rel="stylesheet" href="style.css?v=20261228a">
 </head>
 <body>
   <main id="gameBoard">
@@ -35,6 +35,7 @@
       <div class="intent" aria-live="polite">
         <h2 id="intentText"></h2>
         <strong id="intentEffect"></strong>
+        <span id="intentModifier"></span>
         <span id="blockForecast"></span>
         <button class="primary" id="openMap">Open map</button>
       </div>
@@ -52,6 +53,7 @@
         <strong id="energyText"></strong>
         <span id="deckText"></span>
         <span id="discardText"></span>
+        <span id="heroStatus" aria-live="polite"></span>
         <button id="endTurnBtn" class="primary">End Turn</button>
       </div>
       <div id="hand" aria-label="Your hand"></div>
@@ -61,6 +63,7 @@
         <div id="strengthText"></div>
         <div id="gearShelf"></div>
         <div id="artifactShelf"></div>
+        <p>After Disarm or Shatter, the enemy’s next move is always a plain Attack. Free Attacks still work during Disarm.</p>
         <p>Block resets each turn. Poison deals damage at the start of the affected character’s turn, then decreases by 1. Played draw cards stay in the discard pile until next turn. You can check the map during combat.</p>
       </details>
     </section>
@@ -69,8 +72,8 @@
   <script src="js/utils.js?v=20261223b"></script>
   <script src="js/cards.js?v=20261227b"></script>
   <script src="js/map.js?v=20261223b"></script>
-  <script src="js/rooms.js?v=20261227a"></script>
+  <script src="js/rooms.js?v=20261228a"></script>
   <script src="js/artifacts.js?v=20261225b"></script>
-  <script src="js/game.js?v=20261227b"></script>
+  <script src="js/game.js?v=20261228a"></script>
 </body>
 </html>

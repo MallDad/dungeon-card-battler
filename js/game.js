@@ -38,6 +38,7 @@ DCB.G = {
   hero: { hp: 50, maxHp: 50, block: 0, poison: 0, strength: 0, nextTurnEnergy: 0 },
   enemy: { name: "Goblin", hp: 30, maxHp: 30, block: 0, poison: 0, strength: 0 },
   enemyIntent: null,
+  heroEffect: null,
   over: false,
   map: [],
   currentMapRow: -1,
@@ -166,12 +167,14 @@ DCB.healTarget = function (G, who, amount) {
   }
 };
 
+DCB.heroStrength = function (G) {
+  return G.hero.strength + DCB.equipmentStrength(G) - (G.heroEffect?.type === "weaken" ? 2 : 0);
+};
+
 DCB.dealDamage = function (G, who, baseAmount, options = {}) {
-  const attacker = who === "enemy" ? G.hero : G.enemy;
   const target = who === "enemy" ? G.enemy : G.hero;
   let damageBonus = 0;
   if (who === "enemy" && !options.ignoreStrength) {
-    damageBonus += DCB.equipmentStrength(G);
     const card = G.currentPlayingCard;
     if (card?.type === "Attack" && card.level === 0 && DCB.hasArtifact(G, "unrefinedPower")) damageBonus += 3;
     if (card?.level === 2 && DCB.hasArtifact(G, "ancestralKnowledge")) damageBonus += 2;
@@ -189,7 +192,7 @@ DCB.dealDamage = function (G, who, baseAmount, options = {}) {
     DCB.log(G, "Training Manual adds +6 damage.", true);
   }
 
-  const strengthBonus = options.ignoreStrength ? 0 : (attacker.strength || 0);
+  const strengthBonus = options.ignoreStrength ? 0 : (who === "enemy" ? DCB.heroStrength(G) : G.enemy.strength);
   const amount = Math.max(0, baseAmount + damageBonus + strengthBonus);
 
   if (amount === 0) {
@@ -420,7 +423,8 @@ DCB.removeCardFromHand = function (instanceId) {
 };
 
 DCB.getRequiredHandCards = function (G) {
-  return G.hand.filter(card => card.mustPlayBeforeEndTurn);
+  // A required card that cannot be played must not trap the hero in this turn.
+  return G.hand.filter(card => card.mustPlayBeforeEndTurn && !cardPlayState(G, card).reason);
 };
 
 DCB.getCardsPlayedThisTurn = function (G) {
@@ -442,7 +446,14 @@ DCB.afterCardPlayed = function (G) {
   }
 };
 
-DCB.rollEnemyIntent = function (G) {
+const enemyModifiers = {
+  fatigue: "Fatigue · Draw 1 fewer card next turn",
+  disarm: "Disarm · 1 energy total for Attacks next turn. Attack follows.",
+  shatter: "Shatter · No Block carries over. Attack follows.",
+  weaken: "Weaken · −2 Strength next turn"
+};
+
+DCB.rollEnemyIntent = function (G, forceAttack = false) {
   const f = DCB.getDifficultyFloor(G.floor);
   const attackBase = 6 + Math.floor((f - 1) * 1.5);
   const bigAttack = 10 + Math.floor((f - 1) * 2);
@@ -450,8 +461,10 @@ DCB.rollEnemyIntent = function (G) {
   const poisonAmt = 2 + Math.floor((f - 1) * 0.6);
   const strength = G.enemy.strength;
 
+  const attack = { type: "attack", damage: attackBase + strength, label: `Attack (${attackBase + strength})`, do: () => DCB.dealDamage(G, "hero", attackBase), w: 5 };
+  if (forceAttack) return attack;
   const options = [
-    { type: "attack", damage: attackBase + strength, label: `Attack (${attackBase + strength})`, do: () => DCB.dealDamage(G, "hero", attackBase), w: 5 },
+    attack,
     { type: "block", label: `Guard (+${blockAmt} Block)`, do: () => DCB.gainBlock(G, "enemy", blockAmt), w: 3 },
     { type: "big", damage: bigAttack + strength, label: `Heavy Hit (${bigAttack + strength})`, do: () => DCB.dealDamage(G, "hero", bigAttack), w: 2 },
     {
@@ -470,13 +483,22 @@ DCB.rollEnemyIntent = function (G) {
   let r = Math.random() * total;
   for (const option of options) {
     r -= option.w;
-    if (r <= 0) return option;
+    if (r > 0) continue;
+    // After the ordinary weighted roll, eligible moves have a 20% total
+    // chance of one modifier, split equally (5% each). Toxic Jab is exempt.
+    if (option.type !== "poison" && Math.random() < 0.2) {
+      const effects = Object.keys(enemyModifiers);
+      option.modifier = effects[DCB.rng(0, effects.length - 1)];
+    }
+    return option;
   }
   return options[0];
 };
 
-DCB.startHeroTurn = function (G) {
+DCB.startHeroTurn = function (G, modifier = null) {
   G.turn = "hero";
+  G.heroEffect = modifier ? { type: modifier } : null;
+  if (modifier === "disarm") G.heroEffect.attackEnergy = 1;
   DCB.resetArtifactTurnState(G);
   G.energy = G.maxEnergy + (G.hero.nextTurnEnergy || 0);
 
@@ -492,6 +514,7 @@ DCB.startHeroTurn = function (G) {
 
   DCB.log(G, "— Your turn —", true);
 
+  if (modifier === "shatter") G.artifactCombatState.retainBlockNextTurn = 0;
   if (G.artifactCombatState.retainBlockNextTurn) {
     G.hero.block = Math.min(G.hero.block, G.artifactCombatState.retainBlockNextTurn);
     G.artifactCombatState.retainBlockNextTurn = 0;
@@ -509,13 +532,14 @@ DCB.startHeroTurn = function (G) {
   DCB.startOfTurnPoison(G, "hero");
   if (G.over) return;
 
-  DCB.drawCards(G, G.artifactCombatState.firstHeroTurn && DCB.hasArtifact(G, "luckyThread") ? 7 : 5);
-  if (G.artifactCombatState.firstHeroTurn && DCB.hasArtifact(G, "luckyThread")) {
+  const lucky = G.artifactCombatState.firstHeroTurn && DCB.hasArtifact(G, "luckyThread");
+  DCB.drawCards(G, (lucky ? 7 : 5) - (modifier === "fatigue" ? 1 : 0));
+  if (lucky) {
     DCB.log(G, "Lucky Thread draws 2 extra cards.", true);
   }
   G.artifactCombatState.firstHeroTurn = false;
 
-  G.enemyIntent = DCB.rollEnemyIntent(G);
+  G.enemyIntent = DCB.rollEnemyIntent(G, modifier === "disarm" || modifier === "shatter");
   DCB.renderAll();
 };
 
@@ -536,6 +560,7 @@ DCB.endHeroTurn = function (G) {
   }
 
   DCB.discardHand(G);
+  G.heroEffect = null;
   G.turn = "enemy";
   DCB.renderAll();
   DCB.enemyTurn(G);
@@ -554,38 +579,37 @@ DCB.enemyTurn = function (G) {
     G.enemyIntent = DCB.rollEnemyIntent(G);
   }
 
-  DCB.log(G, `${G.enemy.name} uses: ${G.enemyIntent.label}`);
-  G.enemyIntent.do();
-
-  if (!G.over) {
-    G.enemyIntent = DCB.rollEnemyIntent(G);
-  }
-
-  if (!G.over) {
-    DCB.startHeroTurn(G);
-  }
+  const intent = G.enemyIntent;
+  DCB.log(G, `${G.enemy.name} uses: ${intent.label}${intent.modifier ? " · " + enemyModifiers[intent.modifier] : ""}`);
+  intent.do();
+  if (!G.over) DCB.startHeroTurn(G, intent.modifier);
 };
 
-function hasQuietBellDiscount(G, card) {
-  return card.type === "Skill" && card.cost > 0 &&
+function cardPlayState(G, card) {
+  const quietBellDiscount = card.type === "Skill" && card.cost > 0 &&
     !G.artifactCombatState.quietBellUsed && DCB.hasArtifact(G, "quietBell");
+  const cost = quietBellDiscount ? card.cost - 1 : card.cost;
+  const disarmed = card.type === "Attack" && G.heroEffect?.type === "disarm";
+  let reason = "";
+  if (card.unplayable) reason = "Cannot be played";
+  else if (disarmed && cost > G.heroEffect.attackEnergy) reason = "Disarm limits Attacks to 1 energy in total this turn";
+  else if (cost > G.energy) reason = "Not enough energy";
+  return { cost, quietBellDiscount, disarmed, reason };
 }
 
 DCB.playCardAtIndex = function (G, idx) {
   if (G.over || G.pendingDiscard || G.turn !== "hero" || !DCB.isCombatNode(G.nodeType)) return;
 
   const card = G.hand[idx];
-  if (!card || card.unplayable) return;
-
-  const quietBellDiscount = hasQuietBellDiscount(G, card);
-  const cardCost = quietBellDiscount ? card.cost - 1 : card.cost;
-
-  if (cardCost > G.energy) {
-    DCB.log(G, `Not enough energy to play ${card.name}.`, true);
+  if (!card) return;
+  const { cost, quietBellDiscount, disarmed, reason } = cardPlayState(G, card);
+  if (reason) {
+    DCB.log(G, `${card.name}: ${reason}.`, true);
     return;
   }
 
-  G.energy -= cardCost;
+  G.energy -= cost;
+  if (disarmed) G.heroEffect.attackEnergy -= cost;
   G.hand.splice(idx, 1);
   G.discard.push(card);
   if (card.draws || card.id === "secondWind") G.artifactTurnState.drawCardsPlayed.add(card);
@@ -656,8 +680,10 @@ DCB.makeEnemyForNode = function (nodeType, mapRow) {
 };
 
 DCB.endBattle = function (G, result) {
-  if (G.over) return;
+  if (G.over || !DCB.isCombatNode(G.nodeType)) return;
   G.over = true;
+  G.heroEffect = null;
+  G.enemyIntent = null;
 
   if (result === "win") {
     const f = DCB.getDifficultyFloor(G.floor);
@@ -683,7 +709,7 @@ DCB.endBattle = function (G, result) {
       const next = G.nodeType === "elite"
         ? () => DCB.showArtifactRewardModal(DCB.artifactRewardChoices(G))
         : DCB.returnToMapAfterRoom;
-      DCB.showUpgradeCardModal(next, 1, `Victory · +${goldEarned} gold`);
+      DCB.showUpgradeCardModal(next, 1, `Victory · +${goldEarned} gold`, { battleReward: true });
     }
   } else {
     DCB.log(G, `You were defeated on Map Row ${G.floor}.`);
@@ -714,6 +740,16 @@ DCB.drawCardFace = function (node, card, cost = card.cost) {
   node.appendChild(el("span", { class: "ctype", text: card.type + " · " + level }));
 };
 
+function heroStatus(effect) {
+  switch (effect?.type) {
+    case "fatigue": return "Fatigue · Starting draw −1";
+    case "disarm": return `Disarm · Attack energy ${effect.attackEnergy}/1`;
+    case "shatter": return "Shatter · No Block carried over";
+    case "weaken": return "Weaken · −2 Strength this turn";
+    default: return "";
+  }
+}
+
 DCB.renderAll = function () {
   const { G } = DCB;
   const byId = id => document.getElementById(id);
@@ -726,7 +762,8 @@ DCB.renderAll = function () {
   show("discardText", "Discard " + G.discard.length);
   show("artifactText", "Artifacts " + G.artifacts.length);
   show("gearCount", "Equipment " + G.equipment.length + "/3");
-  show("strengthText", `Strength · Equipment +${DCB.equipmentStrength(G)} · Combat +${G.hero.strength}`);
+  const penalty = G.heroEffect?.type === "weaken" ? " · Weaken −2" : "";
+  show("strengthText", `Strength · Equipment +${DCB.equipmentStrength(G)} · Combat +${G.hero.strength}${penalty}`);
   show("enemyName", G.enemy.name);
   for (const side of ["hero", "enemy"]) {
     const actor = G[side];
@@ -734,7 +771,8 @@ DCB.renderAll = function () {
     byId(side + "HpFill").style.width = DCB.clamp(actor.hp / actor.maxHp * 100, 0, 100) + "%";
     show(side + "BlockText", "Block " + actor.block);
     show(side + "PoisonText", "Poison " + actor.poison);
-    show(side + "Strength", "Strength +" + (actor.strength + (side === "hero" ? DCB.equipmentStrength(G) : 0)));
+    const strength = side === "hero" ? DCB.heroStrength(G) : actor.strength;
+    show(side + "Strength", `Strength ${strength < 0 ? "−" : "+"}${Math.abs(strength)}`);
   }
 
   const inCombat = DCB.isCombatNode(G.nodeType);
@@ -746,8 +784,12 @@ DCB.renderAll = function () {
     ? G.enemyIntent.label.split(" (") : ["Choose your path", ""];
   show("intentText", active && G.enemyIntent ? `Enemy: ${move}` : move);
   show("intentEffect", effect.replace(")", "").replace(/^(\d+)/, "$1 damage"));
+  const lethalPoison = active && G.enemy.poison >= G.enemy.hp;
+  const modifier = active && !lethalPoison && G.enemyIntent?.modifier;
+  show("intentModifier", modifier ? enemyModifiers[modifier] : "");
+  show("heroStatus", active ? heroStatus(G.heroEffect) : "");
   let forecast = "";
-  if (active && G.enemy.poison >= G.enemy.hp) {
+  if (lethalPoison) {
     forecast = "Poison defeats the enemy before it acts";
   } else if (active && G.enemyIntent?.damage && G.hero.block) {
     const through = G.enemyIntent.damage - G.hero.block;
@@ -780,7 +822,7 @@ DCB.renderAll = function () {
     active && `Cards played this turn ${DCB.getCardsPlayedThisTurn(G)}`,
     envenom && `Attacks apply ${envenom} Poison`,
     blockBonus && `Block cards +${blockBonus}`,
-    retainBlockNextTurn && `Retain ${retainBlockNextTurn === Infinity ? "all" : "up to " + retainBlockNextTurn} unused Block next turn`,
+    retainBlockNextTurn && modifier !== "shatter" && `Retain ${retainBlockNextTurn === Infinity ? "all" : "up to " + retainBlockNextTurn} unused Block next turn`,
     G.hero.nextTurnEnergy && `Next turn +${G.hero.nextTurnEnergy} energy`
   ].filter(Boolean).join(" · "));
 
@@ -788,18 +830,17 @@ DCB.renderAll = function () {
   handEl.innerHTML = "";
 
   DCB.G.hand.forEach((card, idx) => {
-    const cardCost = hasQuietBellDiscount(G, card) ? card.cost - 1 : card.cost;
-    const canPlay = inCombat && !card.unplayable && !DCB.G.over && !DCB.G.pendingDiscard &&
-      DCB.G.turn === "hero" && cardCost <= DCB.G.energy;
+    const { cost, reason } = cardPlayState(G, card);
+    const canPlay = active && !G.pendingDiscard && G.turn === "hero" && !reason;
     const tagClass = card.type.toLowerCase();
 
     const node = DCB.el("button", {
       class: "card " + tagClass + (canPlay ? "" : " disabled"),
-      title: card.unplayable ? "Cannot be played" : (canPlay ? "Click to play" : "Not enough energy")
+      title: reason || (canPlay ? "Click to play" : "Cannot play now")
     });
 
     node.disabled = !canPlay;
-    DCB.drawCardFace(node, card, cardCost);
+    DCB.drawCardFace(node, card, cost);
 
     node.addEventListener("click", event => {
       if (!canPlay) return;
@@ -836,6 +877,7 @@ DCB.newRun = function () {
   DCB.resetArtifactTurnState(DCB.G);
   DCB.G.enemy = { name: "No Enemy", hp: 1, maxHp: 1, block: 0, poison: 0, strength: 0 };
   DCB.G.enemyIntent = null;
+  DCB.G.heroEffect = null;
   DCB.G.over = false;
   DCB.G.map = DCB.generateMapFromTemplate();
   DCB.G.currentMapRow = -1;

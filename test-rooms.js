@@ -226,4 +226,100 @@ assert.equal(victories, 1);
 assert.ok(G.runComplete);
 assert.equal(G.energy, 0);
 assert.equal(G.hand.length, 0);
+
+// Victory offers are sampled by current card type, once per reward.
+const reveal = () => buttons().find(b => b.textContent.startsWith("Reveal"));
+const balance = gold => assert.ok(body.all().some(n => n.textContent.includes(`${gold} gold available`)));
+function winWith(ids, gold = 100, type = "fight") {
+  Object.assign(G, {
+    nodeType: type, floor: 1, over: false, runComplete: false, defeatedElite: false,
+    gold, deck: ids.map(D.makeCard), hand: [], discard: [], artifacts: []
+  });
+  node.completed = false;
+  D.endBattle(G, "win");
+}
+const pool = ["strike", "strike", "defend", "heal", "quickStrike", "antidote", "strikePlus", "flurry", "ironWall"];
+const shuffle = D.shuffle;
+// Leave deck order alone and move Strike to the second offer.
+D.shuffle = cards => cards.length === pool.length ? [...cards] : [cards[1], cards[0], ...cards.slice(2)];
+winWith(pool);
+D.shuffle = shuffle;
+assert.equal(groups().length, 2, "Victory initially offers only two upgrades");
+assert.deepEqual(groups().map(b => b.children[0].textContent), ["Defend", "Strike"]);
+assert.equal(groups()[1].children[1].textContent, "×2");
+balance(117);
+click("Strike");
+const initial = groups();
+click("Deck");
+click("Close");
+assert.deepEqual(groups(), initial);
+const buy = reveal();
+assert.match(buy.textContent, /2 more choices.*50 gold/);
+buy.click();
+buy.click();
+assert.equal(G.gold, 67);
+balance(67);
+assert.equal(groups().length, 4);
+assert.equal(new Set(groups().map(b => b.children[0].textContent)).size, 4);
+assert.deepEqual(groups().slice(0, 2), initial);
+assert.equal(initial[1]["aria-pressed"], "true");
+const expanded = groups();
+click("Deck");
+click("Close");
+assert.deepEqual(groups(), expanded);
+assert.equal(initial[1]["aria-pressed"], "true");
+assert.ok(!reveal() || reveal().disabled);
+const upgrade = buttons().find(b => b.id === "confirmUpgrade");
+upgrade.click();
+upgrade.click();
+assert.equal(G.deck.filter(c => c.id === "strike").length, 1);
+assert.equal(G.deck.filter(c => c.id === "strikePlus").length, 2);
+assert.ok(node.completed);
+
+for (const count of [0, 1, 2]) {
+  winWith(["strikePlus", "powerStrike", "tactician", ...["strike", "defend"].slice(0, count)]);
+  assert.equal(groups().length, count);
+  assert.equal(reveal(), undefined);
+  if (!count) assert.ok(!body.all().some(n => n.textContent.includes("Choose one upgrade")));
+  click("Skip");
+  assert.equal(G.gold, 117);
+}
+winWith(["strike", "heal", "defend"], 32);
+balance(49);
+assert.ok(reveal().disabled);
+reveal().click();
+assert.equal(G.gold, 49);
+assert.equal(groups().length, 2);
+click("Skip");
+
+winWith(["strike", "strikePlus", "defend"], 17, "elite");
+assert.equal(groups().length, 2);
+assert.match(reveal().textContent, /1 more choice .*50 gold/);
+reveal().click();
+assert.equal(G.gold, 0);
+assert.equal(groups().length, 3);
+click("Strike+");
+confirm();
+assert.ok(G.deck.some(c => c.id === "powerStrike"));
+assert.equal(node.completed, false);
+click("Continue");
+assert.ok(node.completed);
+
+G.deck = pool.map(D.makeCard);
+G.nodeType = "campfire";
+D.showCampfireModal();
+click("Upgrade");
+assert.equal(groups().length, 6);
+assert.equal(reveal(), undefined);
+click("Back");
+click("Skip");
+D.addArtifact(G, "masterSmithsHammer");
+assert.equal(groups().length, 6);
+assert.equal(reveal(), undefined);
+click("Skip all");
+for (const room of ["shop", "campfire"]) {
+  winWith(pool, 100, room);
+  assert.equal(groups().length, 0);
+  assert.equal(G.gold, 100);
+}
 console.log("Room flows passed.");

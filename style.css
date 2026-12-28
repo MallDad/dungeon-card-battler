@@ -128,6 +128,7 @@ nav button { border-color: transparent; padding: 7px 13px; }
 }
 .intent h2 { font-size: clamp(25px, 2vw, 34px); }
 #intentEffect { color: var(--brass); font-size: clamp(20px, 1.6vw, 30px); }
+#intentModifier:not(:empty) { display: block; margin-top: 5px; color: var(--enemy); text-wrap: balance; }
 #blockForecast:not(:empty) { display: block; margin-top: 5px; font-size: 17px; text-wrap: balance; }
 #openMap { margin-top: 12px; }
 
@@ -135,6 +136,8 @@ nav button { border-color: transparent; padding: 7px 13px; }
 .table { max-width: 1720px; margin: auto; padding: 0 var(--gutter) 22px; }
 .turn { padding: clamp(12px, 2vh, 24px) 0; gap: 1.6vw; font-weight: 600; }
 #energyText { font: 800 clamp(28px, 2.3vw, 40px)/1 var(--serif); color: var(--hero); }
+#heroStatus { color: var(--brass); }
+#heroStatus:empty { display: none; }
 #endTurnBtn { margin-left: auto; }
 #hand {
   --gap: clamp(12px, 1.25vw, 22px);
@@ -269,6 +272,7 @@ body:has(.overlay) { overflow: hidden; }
 .upgradeList { max-height: calc(96dvh - 184px); overflow: auto; padding: 6px; }
 .destination { font: 600 16px/1.25 "Segoe UI", sans-serif; }
 @media (min-width: 901px) {
+  .modal:has(.forge) .roomTitle { flex: 1 1 380px; }
   .forge .upgradeGroup { display: grid; grid-template-columns: 1fr auto; align-items: center; }
   .upgradeGroup > :nth-child(2) { grid-area: 1 / 2 / 3 / 3; font: 700 17px "Segoe UI", sans-serif; }
   .destination { grid-column: 1; }
@@ -379,6 +383,7 @@ body:has(.overlay) { overflow: hidden; }
   .top { gap: 6px; padding-inline: 3px; }
   .cost { font-size: 18px; }
   .turn { justify-content: space-between; }
+  #heroStatus { order: 1; flex-basis: 100%; }
   #energyText { font-size: 23px; }
   #endTurnBtn { padding-inline: 16px; }
   .comparison { gap: 10px; }

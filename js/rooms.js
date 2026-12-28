@@ -14,6 +14,7 @@ DCB.resetCombatStateAfterBattle = function (G) {
   G.hero.block = G.hero.poison = 0;
   G.enemy.block = G.enemy.poison = 0;
   G.enemyIntent = null;
+  G.heroEffect = null;
   G.turn = "hero";
   G.energy = G.maxEnergy;
   G.over = true;
@@ -57,10 +58,11 @@ DCB.returnToMapAfterRoom = function () {
 DCB.roomModal = function (title, hint, actions = {}, deck = true) {
   DCB.closeOverlay();
   const { el } = DCB;
+  const subtitle = el("div", { class: "mini", text: hint });
   const header = el("div", { class: "row roomHeader" }, [
     el("div", { class: "roomTitle" }, [
       el("div", { class: "big", text: title }),
-      el("div", { class: "mini", text: hint })
+      subtitle
     ])
   ]);
   const grid = el("div", { class: "choices" });
@@ -78,7 +80,7 @@ DCB.roomModal = function (title, hint, actions = {}, deck = true) {
   for (const [label, action] of Object.entries(actions)) addAction(label, action);
   document.body.appendChild(overlay);
   DCB.lockBoard(true);
-  return { grid, addAction };
+  return { grid, addAction, subtitle };
 };
 
 DCB.choice = function (grid, item, action, note, disabled = false) {
@@ -138,18 +140,21 @@ const upgradeBenefits = {
   barricadePlus: "Retain all unused Block instead of up to 10"
 };
 
-DCB.showUpgradeCardModal = function (done, remaining = 1, source = "Campfire", back) {
-  const { el } = DCB;
+DCB.showUpgradeCardModal = function (done, remaining = 1, source = "Campfire", { back, battleReward } = {}) {
+  const { el, G } = DCB;
   const actions = { [remaining > 1 ? "Skip all" : "Skip"]: done };
   if (back) actions.Back = back;
-  const lock = DCB.finalUpgradesUnlocked() ? "" : " · Final upgrades unlock on floor 5 or after an elite victory.";
-  const { grid } = DCB.roomModal("Card forge", `${source} · ${remaining} upgrade${remaining === 1 ? "" : "s"} remaining${lock}`, actions);
   const groups = new Map();
   for (const card of DCB.getAllDeckCards()) {
     if (!DCB.getUpgradedCardId(card.id)) continue;
     if (!groups.has(card.id)) groups.set(card.id, []);
     groups.get(card.id).push(card);
   }
+  const lock = DCB.finalUpgradesUnlocked() ? "" : " · Final upgrades unlock on floor 5 or after an elite victory.";
+  const hint = () => battleReward
+    ? `${source} · ${G.gold} gold available${groups.size ? " · Choose one upgrade" : ""}${lock}`
+    : `${source} · ${remaining} upgrade${remaining === 1 ? "" : "s"} remaining${lock}`;
+  const { grid, addAction, subtitle } = DCB.roomModal("Card forge", hint(), actions);
   if (!groups.size) {
     grid.appendChild(el("p", { text: "No cards can be upgraded." }));
     return;
@@ -179,7 +184,7 @@ DCB.showUpgradeCardModal = function (done, remaining = 1, source = "Campfire", b
       upgradeBenefits[card.id]
     ].filter(Boolean).join(" · ");
   }
-  for (const copies of [...groups.values()].sort((a, b) => a[0].name.localeCompare(b[0].name))) {
+  function addGroup(copies) {
     const card = copies[0];
     const button = el("button", {
       class: "upgradeGroup", onclick: () => select(card, button)
@@ -191,6 +196,30 @@ DCB.showUpgradeCardModal = function (done, remaining = 1, source = "Campfire", b
     list.appendChild(button);
     if (!selected) select(card, button);
     else button.setAttribute("aria-pressed", "false");
+  }
+  // Deck temporarily detaches this dialog. Keep one shuffled offer order for its lifetime.
+  const choices = [...groups.values()];
+  if (battleReward) {
+    const offers = DCB.shuffle(choices);
+    offers.slice(0, 2).forEach(addGroup);
+    const extra = offers.slice(2, 4);
+    if (extra.length) {
+      const cost = 50;
+      const label = extra.length === 1 ? "1 more choice" : "2 more choices";
+      const reveal = addAction(`Reveal ${label} · ${cost} gold`, () => {
+        if (reveal.disabled || reveal.isConnected === false || G.gold < cost) return;
+        reveal.disabled = true;
+        G.gold -= cost;
+        subtitle.textContent = hint();
+        reveal.textContent = "Choices revealed";
+        extra.forEach(addGroup);
+        list.children[2].focus?.();
+        DCB.renderAll();
+      });
+      reveal.disabled = G.gold < cost;
+    }
+  } else {
+    choices.sort((a, b) => a[0].name.localeCompare(b[0].name)).forEach(addGroup);
   }
   confirm.addEventListener("click", () => {
     if (confirm.disabled || confirm.isConnected === false) return;
@@ -248,7 +277,7 @@ DCB.showCampfireModal = function () {
     DCB.returnToMapAfterRoom();
   });
   DCB.choice(grid, { name: "Upgrade", desc: "Preview and improve one card." }, () =>
-    DCB.showUpgradeCardModal(DCB.returnToMapAfterRoom, 1, "Campfire", DCB.showCampfireModal));
+    DCB.showUpgradeCardModal(DCB.returnToMapAfterRoom, 1, "Campfire", { back: DCB.showCampfireModal }));
 };
 
 DCB.showRemoveCardModal = function () {

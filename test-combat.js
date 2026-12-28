@@ -149,4 +149,162 @@ for (const roll of [0, 0.7, 0.95]) {
   intent.do();
   assert.equal(Number(intent.label.match(/\d+/)[0]), hp - state.hero.hp, intent.label);
 }
+// Script intent rolls without touching the host RNG or making statistical assertions.
+function encounter() {
+  const math = Object.create(Math);
+  math.random = () => 0.99;
+  const game = require("./test-game")({ getElementById: id => id === "endTurnBtn" ? {} : null }, { Math: math });
+  const state = game.G;
+  state.nodeType = "fight";
+  state.floor = 1;
+  state.deck = Array.from({ length: 24 }, () => game.makeCard("strike"));
+  state.enemy.hp = state.enemy.maxHp = 100;
+  game.showUpgradeCardModal = game.showDefeatModal = game.showVictoryModal = () => {};
+  game.startHeroTurn(state);
+  function roll(...values) {
+    math.random = () => {
+      assert.ok(values.length, "Unexpected intent roll");
+      return values.shift();
+    };
+    state.enemyIntent = game.rollEnemyIntent(state);
+    math.random = () => 0.99;
+    return state.enemyIntent;
+  }
+  function use(id) {
+    state.hand.unshift(game.makeCard(id));
+    game.playCardAtIndex(state, 0);
+  }
+  return { game, state, roll, use, math };
+}
+{
+  const { game, state, roll, use } = encounter();
+  roll(0, 0.19, 0); // Fatigue
+  game.endHeroTurn(state);
+  assert.equal(state.hand.length, 4, "Fatigue reduces only the next opening draw");
+  use("secondWind");
+  assert.equal(state.hand.length, 5);
+  game.endHeroTurn(state);
+  assert.equal(state.hand.length, 5);
+  assert.equal(state.heroEffect, null);
+}
+{
+  const { roll } = encounter();
+  const weights = ["attack", "block", "big", "poison"];
+  const results = [];
+  for (let slot = 0; slot < 13; slot++) {
+    const base = (slot + 0.5) / 13;
+    const move = roll(base, 0.2);
+    assert.equal(move.modifier, undefined);
+    results.push(move.type);
+    if (move.type === "poison") {
+      assert.equal(roll(base).modifier, undefined);
+      continue;
+    }
+    for (const [i, effect] of ["fatigue", "disarm", "shatter", "weaken"].entries()) {
+      const modified = roll(base, 0.1999, (i + 0.5) / 4);
+      assert.equal(modified.modifier, effect);
+      assert.equal(modified.type, move.type);
+      assert.equal(modified.damage, move.damage);
+    }
+  }
+  assert.deepEqual(weights.map(type => results.filter(r => r === type).length), [5, 3, 2, 3]);
+}
+{
+  const { game, state, roll, use, math } = encounter();
+  roll(0.5, 0, 0.25); // Guard + Disarm
+  state.enemy.strength = 2;
+  math.random = () => assert.fail("Forced follow-up must not roll");
+  game.endHeroTurn(state);
+  assert.equal(state.enemy.block, 6);
+  assert.equal(state.enemyIntent.type, "attack");
+  assert.equal(state.enemyIntent.damage, 8);
+  assert.equal(state.enemyIntent.modifier, undefined);
+  use("fireball");
+  assert.equal(state.hand[0].id, "fireball");
+  assert.equal(state.energy, 3);
+  use("defend");
+  use("strike");
+  use("lightningBlade");
+  assert.equal(state.energy, 2);
+  use("poisonDart");
+  assert.equal(state.hand[0].id, "poisonDart");
+  assert.equal(state.energy, 2);
+  assert.equal(state.enemy.poison, 0);
+  state.hand[0].mustPlayBeforeEndTurn = true;
+  state.hand.unshift(game.makeCard("ownMedicine"));
+  game.endHeroTurn(state);
+  assert.equal(state.turn, "hero");
+  assert.equal(state.hero.hp, 50);
+  game.playCardAtIndex(state, 0);
+  assert.equal(state.hero.block, 4, "Own Medicine is still playable and hits Block");
+  let rolls = 0;
+  math.random = () => { rolls++; return 0.99; };
+  game.endHeroTurn(state);
+  assert.equal(state.hero.hp, 46, "A blocked required Attack cannot trap the hero");
+  assert.equal(rolls, 1, "One ordinary Toxic Jab roll after the forced Attack");
+  assert.equal(state.enemyIntent.type, "poison");
+  use("fireball");
+  assert.equal(state.energy, 1);
+}
+for (const id of ["barricade", "barricadePlus", "forceField"]) {
+  const { game, state, roll, use } = encounter();
+  state.hero.block = 12;
+  use(id);
+  roll(0.7, 0, 0.5); // Heavy Hit + Shatter
+  game.endHeroTurn(state);
+  assert.equal(state.hero.hp, 50, "Block still stops the hit");
+  assert.equal(state.hero.block, 0);
+  assert.equal(state.artifactCombatState.retainBlockNextTurn, 0);
+  assert.equal(state.enemyIntent.type, "attack");
+  assert.equal(state.enemyIntent.modifier, undefined);
+  use("forceField");
+  use("defend");
+  game.endHeroTurn(state);
+  assert.equal(state.hero.block, 4, "New retention works normally");
+}
+{
+  const { game, state, roll, use } = encounter();
+  use("powerStrike");
+  state.equipment.push("ironSword");
+  roll(0, 0, 0.75); // Weaken
+  game.endHeroTurn(state);
+  assert.equal(state.enemyIntent.type, "poison");
+  assert.equal(state.hero.strength, 1);
+  use("cleave");
+  assert.equal(state.enemy.hp, 82, "Weaken applies to both hits");
+  game.dealDamage(state, "enemy", 3, { ignoreStrength: true });
+  use("powerStrike");
+  assert.equal(state.hero.strength, 2);
+  assert.equal(state.enemy.hp, 71);
+  game.endHeroTurn(state);
+  use("strike");
+  assert.equal(state.enemy.hp, 62, "Combat and equipment Strength survive expiry");
+}
+{
+  const { game, state, roll, use } = encounter();
+  roll(0, 0, 0.75);
+  game.endHeroTurn(state);
+  game.dealDamage(state, "enemy", 1);
+  assert.equal(state.enemy.hp, 100, "Negative damage never heals");
+  use("quickStrike");
+  assert.equal(state.enemy.hp, 99);
+  game.dealDamage(state, "enemy", 3, { ignoreStrength: true });
+  assert.equal(state.enemy.hp, 96);
+  game.resetCombatStateAfterBattle(state);
+  assert.equal(state.heroEffect, null);
+  game.startEncounter("fight", 0);
+  assert.equal(state.heroEffect, null);
+  assert.equal(state.enemyIntent.type, "poison");
+}
+for (const death of ["hero", "enemy"]) {
+  const { game, state, roll } = encounter();
+  roll(0, 0, 0.25);
+  if (death === "hero") state.hero.hp = 1;
+  else state.enemy.poison = state.enemy.hp;
+  game.startHeroTurn = () => assert.fail("No effect or follow-up after lethal damage");
+  game.endHeroTurn(state);
+  assert.ok(state.over);
+  assert.equal(state.heroEffect, null);
+  assert.equal(state.hero.hp, death === "hero" ? 0 : 50);
+}
 console.log("Combat effects passed.");

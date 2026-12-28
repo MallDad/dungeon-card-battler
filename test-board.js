@@ -105,4 +105,52 @@ D.newRun();
 assert.equal(G.equipment.length, 0);
 assert.equal(G.artifacts.length, 0);
 assert.equal(G.hero.strength, 0);
+D.enterNode(G.map[0][0].id);
+const caption = id => elements.get(id).textContent;
+const attack = { type: "attack", label: "Attack (6)", damage: 6, do() {} };
+for (const [modifier, name, rule] of [
+  ["fatigue", "Fatigue", /1.*card/],
+  ["weaken", "Weaken", /−2 Strength/],
+  ["shatter", "Shatter", /Block/],
+  ["disarm", "Disarm", /1.*energy.*Attack/]
+]) {
+  G.enemyIntent = { ...attack, modifier };
+  G.hero.block = 2;
+  if (modifier === "shatter") G.artifactCombatState.retainBlockNextTurn = Infinity;
+  D.renderAll();
+  assert.equal(caption("intentEffect"), "6 damage");
+  assert.equal(caption("blockForecast"), "4 damage through Block");
+  assert.ok(caption("intentModifier").includes(name));
+  assert.match(caption("intentModifier"), rule);
+  if (modifier === "disarm" || modifier === "shatter") assert.match(caption("intentModifier"), /Attack follows/);
+  if (modifier === "shatter") assert.doesNotMatch(caption("combatEffects"), /Retain all/);
+  D.endHeroTurn(G);
+  assert.ok(caption("heroStatus").includes(name));
+  if (modifier === "weaken") assert.equal(caption("heroStrength"), "Strength −2");
+}
+assert.equal(caption("heroStrength"), "Strength +0");
+assert.equal(caption("intentModifier"), "");
+assert.equal(caption("intentText"), "Enemy: Attack");
+assert.equal(caption("intentEffect"), "6 damage");
+assert.match(caption("heroStatus"), /1\/1/);
+G.hand = ["fireball", "strike", "strike", "quickStrike", "defend"].map(D.makeCard);
+D.renderAll();
+assert.equal(hand.children[0].disabled, true);
+assert.match(hand.children[0].title, /Disarm/);
+hand.children[1].click();
+assert.match(caption("heroStatus"), /0\/1/);
+assert.deepEqual(hand.children.map(c => c.disabled), [true, true, false, false]);
+G.hand[1].mustPlayBeforeEndTurn = true;
+D.renderAll();
+assert.equal(elements.get("endTurnBtn").disabled, false);
+D.endHeroTurn(G);
+assert.equal(caption("heroStatus"), "");
+G.enemyIntent = { ...attack, modifier: "shatter" };
+G.enemy.poison = G.enemy.hp;
+D.renderAll();
+assert.match(caption("blockForecast"), /before it acts/);
+assert.equal(caption("intentModifier"), "");
+D.newRun();
+assert.equal(caption("heroStatus"), "");
+assert.equal(caption("intentModifier"), "");
 console.log("Board and personal stats passed.");

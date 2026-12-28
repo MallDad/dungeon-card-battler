@@ -15,7 +15,7 @@ A solo player climbs a 12-floor dungeon. Victory develops individual cards rathe
 
 ## Positioning
 
-The starting deck already includes every base ability. A win before the boss lets the player improve one specific copy rather than add another card. Final upgrades unlock on floor 5 or with the first elite victory, whichever comes first. Victory does not automatically heal the player. Shops offer standalone abilities and equipment, while elites also award artifacts.
+The starting deck already includes every base ability. A win before the boss offers up to two distinct eligible card types to upgrade. The player can spend 50 gold to reveal up to two more types, but can still upgrade only one copy. Final upgrades unlock on floor 5 or with the first elite victory, whichever comes first. Victory does not automatically heal the player. Shops offer standalone abilities and equipment, while elites also award artifacts.
 
 ## Operating Context
 
